@@ -182,7 +182,14 @@ func roster_names(race:int)->Array:
 	return freeze(Catalog.roster(race).map(func(id):return Catalog.get_unit_def(id).name))
 
 func roster_for_building(team,site:String)->Array:
-	return Catalog.roster(team.race,site)
+	return freeze(Catalog.roster(team.race,site))
+
+func training_counts(race:int)->Array:
+	var result=[]
+	for id in ["camp","school"]:
+		result.append(Catalog.get_building_def(id).name)
+		result.append(Catalog.roster(race,id).size())
+	return freeze(result)
 
 func can(_team,id:String)->String:
 	return _cards[id].issue

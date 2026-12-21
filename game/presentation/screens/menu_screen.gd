@@ -82,18 +82,14 @@ static func race_feature_panel(hud):
 	hud.label(Zh.CONTENT_STATUS,Vector2(610,273),15,Paint.GOLD,0,2)
 	var status_text=Paint.R.RACE_PASSIVE[race] if race==0 else Zh.CLASSIC_ROSTER
 	hud.label(status_text,Vector2(715,273),14,Paint.PAPER,0,2)
-	hud.label(Zh.SIGNATURE_UNITS,Vector2(610,304),16,Paint.GOLD,0,2)
 	var names=hud.game.roster_names(race)
+	hud.label(Zh.SIGNATURE_UNITS%names.size(),Vector2(610,304),16,Paint.GOLD,0,2)
 	for j in names.size():
 		var col=j%4
 		var row=int(j/4)
 		hud.label(names[j],Vector2(615+col*145,329+row*28),14,Paint.FOAM,0,2)
-	if race==0:
-		hud.label(Zh.AGES,Vector2(610,390),14,Paint.GOLD,0,2)
-		hud.label(Zh.CLASSIC_UNITS,Vector2(610,418),13,Paint.MUTED,0,2)
-	else:
-		hud.label(Zh.CLASSIC_NOTE,Vector2(610,390),14,Paint.GOLD,0,2)
-		hud.label(Zh.MIGRATION,Vector2(610,418),13,Paint.MUTED,0,2)
+	hud.label(Zh.AGES if race==0 else Zh.LANDMARK_CHOICE,Vector2(610,390),14,Paint.GOLD,0,2)
+	hud.label(Zh.TRAINING_SITES%hud.game.training_counts(race),Vector2(610,418),13,Paint.MUTED,0,2)
 
 static func draw_menu_backdrop(hud,title_text:String):
 	for i in 18:

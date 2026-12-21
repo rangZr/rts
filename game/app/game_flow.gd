@@ -41,6 +41,7 @@ func start(variant:int,seed_num:=0,networked:=false,race_no:=-1):
 	if race_no>=0:app.race_select=clampi(race_no,0,3)
 	if networked:app.map_id=0
 	app.world=MatchState.new(variant,seed_num,app.map_id,app.race_select)
+	app.world.session.resolved.connect(app.actions.resolved)
 	app.connected=networked
 	app.lag_warning=0.0
 	if app.connected:

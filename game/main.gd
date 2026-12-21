@@ -110,7 +110,7 @@ func _act(k:String):
 func _choose(units:Array,add:bool,toggle:bool):
 	picking.choose(units,add,toggle)
 
-func _squad(op:String,x:int=0,y:int=0)->String:
+func _squad(op:String,x:int=0,y:int=0)->bool:
 	return actions.squad(op,x,y)
 
 func _input(event:InputEvent):

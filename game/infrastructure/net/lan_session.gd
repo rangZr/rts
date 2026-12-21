@@ -94,17 +94,21 @@ func _drop(id:int):
 	mask&=~(1<<id)
 	if status=="lobby":_lobby()
 
-func issue(k:String,x:int=0,y:int=0):
-	if status!="playing" or not Protocol.valid_token(k):return
-	if host:_queue(slot,k,x,y)
-	elif transport.links.has(0):transport.send(transport.links[0],Protocol.ask(k,x,y))
+## Delivery only. The host's STEP will resolve the action on every peer.
+func issue(k:String,x:int=0,y:int=0)->bool:
+	if status!="playing" or not Protocol.valid_token(k):return false
+	if host:return _queue(slot,k,x,y)
+	if not transport.links.has(0):return false
+	return transport.send(transport.links[0],Protocol.ask(k,x,y))
 
-func _queue(id:int,k:String,x:int,y:int):
-	if not Protocol.valid_token(k) or x < -1000000 or y < -1000000 or x>1000000 or y>1000000:return
+func _queue(id:int,k:String,x:int,y:int)->bool:
+	if not Protocol.valid_token(k) or x < -1000000 or y < -1000000 or x>1000000 or y>1000000:return false
 	var n=0
 	for v in queue:
 		if v[0]==id:n+=1
-	if n<8:queue.append([id,k,x,y])
+	if n>=8:return false
+	queue.append([id,k,x,y])
+	return true
 
 func _receive(id:int,p:Dictionary,line:String):
 	var frame=Protocol.parse(line)

@@ -72,8 +72,8 @@ func replay(mode: int, seed_value: int, limit: int) -> Array:
 		orders[0].append_array([[1,"legacy_elf_bow",0,0],[2,"legacy_orc_sword",0,0],[3,"legacy_undead_spear",0,0]])
 	for i in limit:
 		for order in orders.get(i,[]):
-			var reason=g.session.order(order[0],order[1],order[2],order[3]).text
-			commands.append([i,commands.size(),order,reason==""])
+			var result=g.session.order(order[0],order[1],order[2],order[3])
+			commands.append([i,commands.size(),order,result.ok])
 		g.step()
 		if g.turn in CHECKPOINTS or g.winner>=0 or g.turn==limit:
 			checkpoints.append(snapshot(g,commands))

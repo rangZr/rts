@@ -75,6 +75,7 @@ func resolve_action(t:Model.Team,k:String,target=null)->String:
 		b.max+=200
 		b.hp=b.max
 		state.emit("ring",b.p,0.8,"",t.id)
+		if t.id==state.viewer:state.notice(R.NAME[k]+"已升级",t.id)
 	elif k=="trade":t.res[0]+=10
 	elif k=="repair":
 		var b=state.economy.injured(t)

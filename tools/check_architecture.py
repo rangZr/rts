@@ -48,6 +48,10 @@ def code_line(line):
 def violations(path, source):
     layer = path.split("/")[0]
     checks = [(r"\bContentRegistry\b|content_registry\.gd|\b(?:HUMAN_V2_KEYS|ALL_LANDMARK_KEYS|R\.COMMAND|R\.DECK)\b", "retired content list or registry")]
+    if layer in ("app", "application", "domain", "infrastructure", "presentation") or path in CORE:
+        checks.append((r"\b(?:result|receipt|response)\.text\s*(?:[!=]=|\.is_empty\s*\(|:)"
+                       r"|\bsession\.(?:order|ai_order|ai_squad|submit)\s*\(.*?\)\s*\.text\b",
+                       "command decision must use result.ok or result.code"))
     if path != "application/battle_session.gd":
         checks.append((r"\.apply_command\s*\(|\brouter\.validate\s*\(", "command bypasses session"))
     if path != "domain/model/match_state.gd":
@@ -111,6 +115,11 @@ def self_test():
         ("domain/model/state.gd", 'const T=preload("team_state.gd")', False),
         ("domain/model/state.gd", "var img: ImageTexture", True),
         ("app/input.gd", "world.apply_command(command)", True),
+        ("app/input.gd", 'if result.text!="":cancel()', True),
+        ("app/input.gd", 'return not result.text.is_empty()', True),
+        ("app/input.gd", 'var err=world.session.order(slot,k,x,y).text', True),
+        ("app/input.gd", 'if not result.ok:app.flow.problem(result.text)', False),
+        ("application/battle_session.gd", 'if result.code==&"invalid_slot":return result', False),
         ("infrastructure/net/room.gd", "state.production.enqueue(t,id,key)", True),
         ("content/data/foo.gd", "var unit: UnitState", True),
         ("presentation/hud/cards.gd", 'const C=preload("res://game/content/catalog.gd")', True),

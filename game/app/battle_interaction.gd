@@ -2,7 +2,7 @@ extends "res://game/app/controller.gd"
 ## Issue local and LAN orders through the active match session.
 const Model=preload("res://game/domain/model/types.gd")
 const R=preload("res://game/rules.gd")
-const MatchState=preload("res://game/match.gd")
+const Zh=preload("res://game/content/text/zh_cn.gd")
 const Content=preload("res://game/content/catalog.gd")
 
 func build_tile()->Vector2i:
@@ -18,14 +18,12 @@ func cancel():
 func act(k:String):
 	var t=app.world.teams[app.world.viewer]
 	if k.begins_with("hero"):
-		var hero_err=order(k)
-		if hero_err!="":app.flow.problem(hero_err)
+		order(k)
 		return
 	if k.begins_with("lord_item"):
 		return
 	if k.begins_with("cancel_train"):
-		var cancel_err=order("cancel_train",int(k.trim_prefix("cancel_train")))
-		if cancel_err!="":app.flow.problem(cancel_err)
+		order("cancel_train",int(k.trim_prefix("cancel_train")))
 		return
 	if k==app.placement or (app.flag_mode and k=="rally"):
 		cancel()
@@ -47,15 +45,21 @@ func act(k:String):
 		if not app.viewbox(-70.0).has_point(t.base):app.camera.view(app.camera.home_view(),app.START_ZOOM)
 		app.audio.fx("select")
 		return
-	var err=order(k)
-	if err!="":app.flow.problem(err)
-	elif k in R.TROOPS:
-		app.world.notice("兵营开始训练"+R.NAME[k],app.world.viewer)
+	order(k)
+
+## The same resolution drives local and network feedback. An enqueued packet
+## cannot change the last command or mark a tutorial objective complete.
+func resolved(command,result,ai:bool):
+	if ai or command.player_slot!=app.world.viewer or not result.ok:return
+	var k=String(command.command_id)
+	if command.payload.category=="squad":
+		app.last_order=k
+		if k=="boss":app.stats[2]=true
+	elif command.payload.category in ["building","landmark"]:
+		app.stats[1]=true
 	elif k in ["thunder","meteor"]:
 		app.stats[3]=true
 		if not Rect2(215,188,830,300).has_point(app.VIEW/2-app.focus_goal*app.zoom_goal):app.camera.view(Vector2(-386,156),0.54)
-	elif k in R.SKILLS or k=="crown":
-		app.world.notice(R.NAME[k]+"已升级",app.world.viewer)
 
 func click_world():
 	var m=app.mouse_world()
@@ -63,19 +67,16 @@ func click_world():
 	if app.placement!="":
 		var tile=build_tile()
 		var err=app.world.construction.check_site(t,app.placement,tile)
-		if err=="":err=order(app.placement,tile.x,tile.y)
 		if err!="":
 			app.flow.problem(err)
 			return
-		app.stats[1]=true
+		if not order(app.placement,tile.x,tile.y):return
 		app.error=""
 		if not Input.is_key_pressed(KEY_SHIFT):cancel()
 		else:app.last_tile=Vector2i(100,100)
 		return
 	if app.flag_mode:
-		var err=order("rally",roundi(m.x),roundi(m.y))
-		if err!="":app.flow.problem(err)
-		else:cancel()
+		if order("rally",roundi(m.x),roundi(m.y)):cancel()
 		return
 	if app.world.meadow and app.lens<0.18:
 		var nearest=app.world.field.closest_post(m,310)
@@ -113,23 +114,17 @@ func click_world():
 		if m.length()<175:app.menu.button("center")
 		elif app.lens<0.25:app.camera.view(m,app.START_ZOOM)
 
-func squad(op:String,x:int=0,y:int=0)->String:
+func squad(op:String,x:int=0,y:int=0)->bool:
 	var ids=app.selection
 	if op=="rallycamp" and app.selected!=null and app.selected.kind=="camp":ids=[app.selected.id]
 	if ids.is_empty():
 		app.flow.problem("先框选军队或领主")
-		return "未选择"
+		return false
 	var args=PackedStringArray([op])
 	for id in ids:args.append(str(id))
-	var error_text=order("~".join(args),x,y)
-	if error_text!="":app.flow.problem(error_text)
-	else:
-		app.last_order=op
-		if op=="boss":app.stats[2]=true
-	return error_text
+	return order("~".join(args),x,y)
 
 func context(p:Vector2,from_map:=false):
-	var actor=app.world.teams[app.world.viewer]
 	if app.selected!=null and app.selected.team==app.world.viewer and app.selected.kind=="camp" and app.selection.is_empty():
 		squad("rallycamp",roundi(p.x),roundi(p.y))
 		return
@@ -156,8 +151,13 @@ func context(p:Vector2,from_map:=false):
 	elif nearby!=null and (nearby is Model.Unit) and nearby.team==app.world.viewer:squad("follow",nearby.id)
 	else:squad("march",roundi(p.x),roundi(p.y))
 
-func order(k:String,x:int=0,y:int=0)->String:
+## True means the local action succeeded or the request was sent to the host.
+## Only the session's resolved signal confirms a network action.
+func order(k:String,x:int=0,y:int=0)->bool:
 	if app.connected:
-		app.lan.issue(k,x,y)
-		return ""
-	return app.world.session.order(app.world.viewer,k,x,y).text
+		var sent=app.lan.issue(k,x,y)
+		if not sent:app.flow.problem(Zh.ORDER_NOT_SENT)
+		return sent
+	var result=app.world.session.order(app.world.viewer,k,x,y)
+	if not result.ok:app.flow.problem(result.text)
+	return result.ok

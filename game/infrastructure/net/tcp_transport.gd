@@ -44,11 +44,12 @@ func drop(id:int):
 	links[id].conn.disconnect_from_host()
 	links.erase(id)
 
-func send(p:Dictionary,line:String):
-	if p.bad or p.conn.get_status()!=StreamPeerTCP.STATUS_CONNECTED:return
+func send(p:Dictionary,line:String)->bool:
+	if p.bad or p.conn.get_status()!=StreamPeerTCP.STATUS_CONNECTED:return false
 	var data=(line+"\n").to_ascii_buffer()
 	var sent=p.conn.put_partial_data(data)
 	if sent[0]!=OK or sent[1]!=data.size():p.bad=true
+	return not p.bad
 
 func broadcast(s:String):
 	for p in links.values():
