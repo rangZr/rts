@@ -149,13 +149,13 @@ func run():
 	# Disable fog for this smoke path so the click exercises the same world hit
 	# test used by the minimap and strategic zoom.
 	g.field.no_fog=true
-	var guarded_posts=g.posts.filter(func(p):return p.get("guards_left",0)>0 and p.get("team",-1)<0)
+	var guarded_posts=g.posts.filter(func(p):return p.guards_left>0 and p.team<0)
 	if not guarded_posts.is_empty():
 		var guarded_post=guarded_posts[0]
 		click(at(guarded_post.p))
 		await frames()
 		check(app.selected==guarded_post and app.error=="","left-click guarded interest point is safe")
-		var guardian_units=g.monsters.filter(func(m):return m.get("guardian",false) and m.get("post_id",0)==guarded_post.id)
+		var guardian_units=g.monsters.filter(func(m):return m.guardian and m.post_id==guarded_post.id)
 		if not guardian_units.is_empty():
 			click(at(guardian_units[0].p))
 			await frames()

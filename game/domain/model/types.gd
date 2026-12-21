@@ -1,0 +1,21 @@
+@tool
+extends RefCounted
+
+const Entity=preload("entity_state.gd")
+const Vital=preload("vital_state.gd")
+const Unit=preload("unit_state.gd")
+const Building=preload("building_state.gd")
+const Monster=preload("monster_state.gd")
+const Objective=preload("objective_state.gd")
+const Projectile=preload("projectile_state.gd")
+const Site=preload("site_state.gd")
+const Event=preload("match_event.gd")
+const Team=preload("team_state.gd")
+const Training=preload("training_job.gd")
+const Construction=preload("construction_job.gd")
+const Research=preload("research_job.gd")
+const Landmark=preload("landmark_progress.gd")
+const Cast=preload("cast_state.gd")
+const Mist=preload("mist_state.gd")
+const Corpse=preload("corpse_state.gd")
+const Death=preload("death_state.gd")

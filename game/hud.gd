@@ -1,4 +1,5 @@
 extends "res://game/paint.gd"
+const Model=preload("res://game/domain/model/types.gd")
 const Content=preload("res://game/content/catalog.gd")
 var grass_icon
 const AVATAR=["ui/av1","ui/av2","ui/av3","ui/av4"]
@@ -352,8 +353,8 @@ func _world_ui():
 		var width=66 if app.lens<0.18 else 104
 		cutbox(Rect2(pos-Vector2(width/2,12),Vector2(width,25)),INK,4)
 		gem(pos-Vector2(width/2-9,0),5,c)
-		var tag={"gold":"矿场","merc":"营地","watch":"瞭望","relic":"遗迹","fort":"堡垒"}.get(str(s.get("kind","")),"据点")
-		label(tag if width==66 else R.NAME.get(str(s.get("kind","")),"据点"),pos+Vector2(5,5),14,c,1)
+		var tag={"gold":"矿场","merc":"营地","watch":"瞭望","relic":"遗迹","fort":"堡垒"}.get(str(s.kind),"据点")
+		label(tag if width==66 else R.NAME.get(str(s.kind),"据点"),pos+Vector2(5,5),14,c,1)
 		if s.progress>0:gauge(Rect2(pos.x-width/2,pos.y+13,width,6),s.progress,R.TINT[s.contender])
 	if game.phase==0 and app.show_info and app.hints_age<40 and app.last_order!="capture":
 		var target=game.posts[home.id]
@@ -538,7 +539,7 @@ func _bottom():
 	# Walls remain in the simulation compatibility layer, but they are removed
 	# from the player-facing command HUD.  This guard also keeps an old save or
 	# a network packet from reopening the retired wall panel.
-	var contextual_building=app.selected!=null and app.selected.has("hp") and app.selected.kind!="lord" and app.selected.kind!="wall"
+	var contextual_building=app.selected!=null and (app.selected is Model.Vital) and app.selected.kind!="lord" and app.selected.kind!="wall"
 	if contextual_building:
 		_building_info_right()
 	elif not lord_context:
@@ -607,9 +608,9 @@ func _bottom():
 func _building_info_right():
 	var o=app.selected
 	if o.kind=="wall":return
-	var unit_def=Content.get_unit_def(str(o.get("content_id","")))
-	var is_unit=unit_def!=null or (o.has("content_id") and o.kind not in ["lord","worker"])
-	var title=game.unit_label(home,str(o.get("content_id",o.kind))) if is_unit else R.NAME.get(o.kind,o.kind)
+	var unit_def=Content.get_unit_def(str((o.content_id if o is Model.Unit else "")))
+	var is_unit=unit_def!=null or ((o is Model.Unit) and o.kind not in ["lord","worker"])
+	var title=game.unit_label(home,str((o.content_id if o is Model.Unit else o.kind))) if is_unit else R.NAME.get(o.kind,o.kind)
 	label(title,Vector2(1145,568),16,GOLD,1)
 	var line1=""
 	var line2=""
@@ -621,7 +622,7 @@ func _building_info_right():
 		line3="施工中" if o.build<1.0 else "功能已启用"
 	elif is_unit:
 		var stats=game.unit_stats(o)
-		line1=Content.unit_description(str(o.get("content_id","")))
+		line1=Content.unit_description(str((o.content_id if o is Model.Unit else "")))
 		if line1=="":line1=R.TIP.get(o.kind,"战斗单位，拥有独立的攻击和防御属性。")
 		line2="攻击 %d · 射程 %d · 移速 %d"%[stats[1],stats[2],stats[4]]
 		line3="供给 %d"%int(unit_def.supply) if unit_def!=null else ""
@@ -643,7 +644,7 @@ func _building_info_right():
 		line3="矿石在这里交付存放"
 	elif o.kind=="worker":
 		line1="自动采集、搬运、施工与修缮"
-		line2="当前工作："+(["木材","矿石","粮食","金币"][clampi(int(o.get("labor",0)),0,3)])
+		line2="当前工作："+(["木材","矿石","粮食","金币"][clampi(int(o.labor),0,3)])
 		line3=""
 	else:
 		line1=R.TIP.get(o.kind,"")
@@ -655,7 +656,7 @@ func _building_info_right():
 		if line!="":
 			label(line.left(18),Vector2(1037,y),13,PAPER if y==603 else MUTED,0,0)
 			y+=25
-	if o.has("hp"):
+	if (o is Model.Vital):
 		gauge(Rect2(1037,681,190,9),clampf(float(o.hp)/maxf(1.0,float(o.max)),0,1),R.TINT[o.team])
 		label("生命 %d / %d"%[o.hp,o.max],Vector2(1132,704),11,FOAM,1)
 
@@ -678,9 +679,9 @@ func _production_selection(building_kind:String):
 		_card(roster[i],Rect2(card_x,586,card_width,78),str(i+1),true,title)
 	var queue=[]
 	for tr in home.trains:
-		queue.append("生产 "+game.unit_label(home,str(tr.get("role","sword")))+" %.1f秒"%float(tr.get("remain",0.0)))
+		queue.append("生产 "+game.unit_label(home,str(tr.role))+" %.1f秒"%float(tr.remain))
 	for item in home.train_queue:
-		queue.append("等待 "+game.unit_label(home,str(item.get("role","sword"))))
+		queue.append("等待 "+game.unit_label(home,str(item.role)))
 	label("生产队列 %d / 8 · 点击条目取消"%queue.size(),Vector2(215,677),13,CYAN,0)
 	for i in mini(queue.size(),8):
 		var col=i%4
@@ -699,16 +700,16 @@ func _selection():
 	if count==0:
 		var faction=R.LORDS[o.team] if o.team>=0 else "中立"
 		var colour=R.TINT[o.team] if o.team>=0 else GOLD
-		var object_kind=str(o.get("kind",""))
+		var object_kind=str(o.kind)
 		label(R.NAME.get(object_kind,object_kind if object_kind!="" else "目标")+"   ·   "+faction,Vector2(217,628),19,colour)
-		if o.has("poi"):
+		if (o is Model.Objective):
 			label(R.BENEFIT.get(object_kind,"暂无据点效果"),Vector2(217,656),16,PAPER)
 			var desc="选择士兵执行占领" if o.team!=home.id else "已控制  ·  可在附近建设"
 			if o.contested:desc="双方交战，占领暂停"
 			elif o.contender>=0:desc=R.LORDS[o.contender]+"正在占领   %d%%"%int(o.progress*100)
 			label(desc,Vector2(217,685),15,MUTED)
 			gauge(Rect2(504,670,207,14),o.progress if o.contender>=0 else (1.0 if o.team>=0 else 0.0),colour)
-		elif o.has("hp"):
+		elif (o is Model.Vital):
 			gauge(Rect2(216,648,219,13),float(o.hp)/o.max,colour)
 			label("生命  %d / %d"%[o.hp,o.max],Vector2(455,660),16,PAPER)
 			var desc=R.TIP.get(o.kind,"")
@@ -719,8 +720,8 @@ func _selection():
 			label(desc.left(32),Vector2(218,688),15,MUTED)
 		else:label("人类与兽族每 8 秒自动补充劳动力，精灵与亡灵无需农民",Vector2(217,664),15,PAPER)
 		return
-	var msg=game.unit_label(home,str(o.get("content_id",o.kind))) if count==1 else "编队 %d 人"%count
-	if count==1 and o.kind=="lord":msg=R.RACE_LORDS[o.get("race",home.race)]
+	var msg=game.unit_label(home,str((o.content_id if o is Model.Unit else o.kind))) if count==1 else "编队 %d 人"%count
+	if count==1 and o.kind=="lord":msg=R.RACE_LORDS[o.race]
 	label(msg,Vector2(213,633),18,R.TINT[home.id])
 	var cmd={"idle":"巡逻","march":"行军","capture":"占领","attack":"集火","follow":"跟随","boss":"讨伐","hold":"驻守"}.get(o.cmd,"待命")
 	label(cmd,Vector2(213,661),15,MUTED)
@@ -730,11 +731,11 @@ func _selection():
 		gauge(Rect2(322,617,205,15),hp,Color("62d6a1"))
 		label("%d / %d"%[o.hp,o.max],Vector2(544,630),16,FOAM)
 		var stats=game.unit_stats(o)
-		var atk_tags="、".join(o.get("attack_tags",[]))
-		var def_tags="、".join(o.get("defense_tags",[]))
+		var atk_tags="、".join(o.attack_tags)
+		var def_tags="、".join(o.defense_tags)
 		label("攻击 %d    射程 %d    移速 %d"%[stats[1],stats[2],stats[4]],Vector2(321,657),16,PAPER)
-		label("攻击标签：%s   防御标签：%s"%[atk_tags if atk_tags!="" else "基础",def_tags if def_tags!="" else "基础"],Vector2(321,678),13,R.RACE_TINT[o.get("race",home.race)],0,2)
-		var unit_def=Content.get_unit_def(str(o.get("content_id","")))
+		label("攻击标签：%s   防御标签：%s"%[atk_tags if atk_tags!="" else "基础",def_tags if def_tags!="" else "基础"],Vector2(321,678),13,R.RACE_TINT[o.race],0,2)
+		var unit_def=Content.get_unit_def(str((o.content_id if o is Model.Unit else "")))
 		if unit_def!=null:
 			label("供给 %d · 时代 %d · 签名 %s"%[int(unit_def.supply),int(unit_def.age),str(unit_def.signature)],Vector2(321,698),12,FOAM,0,2)
 		return
@@ -748,7 +749,7 @@ func _selection():
 		cutbox(rect.grow(-2),Color("243f53"),2)
 		if v.kind=="lord":crown(p+Vector2(21,22),0.95)
 		else:
-			var content_id:=str(v.get("content_id",""))
+			var content_id:=str(v.content_id)
 			if content_id=="":content_id=game.content_id_for(home,str(v.kind))
 			var supplied:String=str(game.unit_art_key(content_id if content_id!="" else str(v.kind)))
 			if supplied!="" and ResourceLoader.exists("res://art/"+supplied+".png"):
@@ -763,7 +764,7 @@ func _selection():
 		gauge(Rect2(p.x+3,p.y+35,37,7),float(v.hp)/v.max,Color("78d997"))
 	if count<=9:label("Ctrl + 数字保存编组",Vector2(320,683),15,MUTED)
 
-func _hero_panel(o:Dictionary,t:Dictionary):
+func _hero_panel(o:Model.Unit,t:Model.Team):
 	# The selected lord uses the full lower rail. Four fixed columns keep the
 	# identity, growth, equipment and skill controls from colliding at narrow
 	# resolutions.
@@ -850,10 +851,10 @@ func _messages():
 
 func _focus_info():
 	var b=app.selected
-	if b!=null and b.kind=="camp" and b.team==game.viewer and app.context_ui and not app.selected.has("hp"):
+	if b!=null and b.kind=="camp" and b.team==game.viewer and app.context_ui and not (app.selected is Model.Vital):
 		var info="点击空地设置新兵集结点 · 队列 %d"%home.train_queue.size()
 		for tr in home.trains:
-			if tr.get("u",{}).get("site",null)!=null and tr.u.site.get("id",-1)==b.id:info="训练 "+R.race_unit_name(home.race,tr.role)+"    %.1f 秒"%tr.remain
+			if tr.building_id==b.id:info="训练 "+R.race_unit_name(home.race,tr.role)+"    %.1f 秒"%tr.remain
 		cutbox(Rect2(206,514,305,34),Color("112b40ed"))
 		label(info,Vector2(219,537),16,PAPER)
 

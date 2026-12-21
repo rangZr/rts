@@ -1,5 +1,6 @@
 @tool
 extends RefCounted
+const Model=preload("res://game/domain/model/types.gd")
 ## One world cell equals one 64 px Tiny Swords tile. The same cells drive
 ## terrain, army paths, sight, the minimap and building collision.
 const R=preload("res://game/rules.gd")
@@ -139,10 +140,23 @@ func _point(k:String,p:Vector2):
 	post_cells[base]=true
 	var guard_level=1 if k=="gold" else (2 if k in ["merc","watch","relic","fort"] else 3)
 	var guard_count=0 if k=="gold" else 2+guard_level
-	var r={"kind":k,"p":p*64,"id":-100-posts.size(),"team":-1,"progress":0.0,
-		"contender":-1,"units":0,"contested":false,"reward":0.0,"charge":0.0,"poi":true,
-		"guard_level":guard_level,"guards_left":guard_count,
-		"guard_hp":guard_count*(64+guard_level*14),"cleanup":0.0,"discovered":false}
+	var r:=Model.Objective.new()
+	r.kind=k
+	r.p=p*64
+	r.id=-100-posts.size()
+	r.team=-1
+	r.progress=0.0
+	r.contender=-1
+	r.units=0
+	r.contested=false
+	r.reward=0.0
+	r.charge=0.0
+	r.poi=true
+	r.guard_level=guard_level
+	r.guards_left=guard_count
+	r.guard_hp=guard_count*(64+guard_level*14)
+	r.cleanup=0.0
+	r.discovered=false
 	posts.append(r)
 	for x in [-1,0]:
 		for y in [-1,0]:reserved[Vector2i(p)+Vector2i(x,y)]=true
@@ -178,7 +192,11 @@ func _tree(c:Vector2i):
 	if forest.has(c) or water.has(c) or cliffs.has(c):return
 	forest[c]=true
 	var style=rng.randi_range(1,9)
-	trees.append({"p":center(c)+Vector2(rng.randf_range(-13,13),rng.randf_range(-11,11)),"kind":"tree","style":style if style<=4 else (1 if style<=8 else 2)})
+	var tree:=Model.Site.new()
+	tree.p=center(c)+Vector2(rng.randf_range(-13,13),rng.randf_range(-11,11))
+	tree.kind="tree"
+	tree.style=style if style<=4 else (1 if style<=8 else 2)
+	trees.append(tree)
 
 func _copse(p:Vector2,r:int):
 	for i in range(-r,r+1):
@@ -262,7 +280,7 @@ func _reveal(p:Vector2,r:int):
 			current[idx]=255
 			seen[idx]=110
 
-func reveal(t:Dictionary,night:bool,frame:int):
+func reveal(t:Model.Team,night:bool,frame:int):
 	if explored_frame==frame:return
 	current.fill(0)
 	_reveal(Vector2.ZERO,10)

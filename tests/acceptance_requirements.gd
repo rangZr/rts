@@ -12,7 +12,7 @@ func _initialize():
 	var long_game=Game.new(1,404)
 	check(long_game.next_wave>=300.0 and long_game.next_arm>=300.0,"long match has five minute development window")
 	for i in 100:long_game.step()
-	check(long_game.monsters.filter(func(m):return not m.get("guardian",false)).is_empty(),"long match has no hostile spawn before five minutes")
+	check(long_game.monsters.filter(func(m):return not m.guardian).is_empty(),"long match has no hostile spawn before five minutes")
 	var t=long_game.teams[0]
 	var fort=long_game.posts.filter(func(s):return s.kind=="fort")[0]
 	fort.team=0

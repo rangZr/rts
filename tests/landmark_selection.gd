@@ -35,7 +35,7 @@ func _initialize():
 		check(t.landmark_build==keys[0],"age II landmark queued race "+str(race))
 		if race==3:check(t.underground_queue.size()>0,"undead landmark uses underground build")
 		for i in 400:g.step()
-		check(t.landmarks.get(keys[0],{}).get("state","")=="completed","age II landmark completes race "+str(race))
+		check(t.landmark_status(keys[0])=="completed","age II landmark completes race "+str(race))
 		check(t.age==2,"age advances after landmark race "+str(race))
 		if race!=0:check(t.level>=2,"legacy progression advances after landmark race "+str(race))
 		check(g.can(t,keys[2])=="","age III landmark available race "+str(race))

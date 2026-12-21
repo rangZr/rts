@@ -2,7 +2,10 @@
 class_name AISystem
 extends "res://game/domain/systems/match_system.gd"
 
-func _ai_build(t:Dictionary,k:String)->bool:
+var order: Callable
+var squad: Callable
+
+func ai_build(t:Model.Team,k:String)->bool:
 	var state=_owner.get_ref()
 	if state.economy.can(t,k)!="":return false
 	var chosen=Vector2i(100,100)
@@ -17,10 +20,10 @@ func _ai_build(t:Dictionary,k:String)->bool:
 	choices.sort_custom(func(a,b):return a[0]<b[0])
 	for opt in choices.slice(0,8):
 		chosen=opt[1]
-		if state.session.ai_order(t.id,k,chosen.x,chosen.y).ok:return true
+		if order.call(t.id,k,chosen.x,chosen.y).ok:return true
 	return false
 
-func _ai(t:Dictionary,dt:float):
+func decide(t:Model.Team,dt:float):
 	var state=_owner.get_ref()
 	t.ai_timer-=dt
 	if t.ai_timer>0:return
@@ -38,32 +41,32 @@ func _ai(t:Dictionary,dt:float):
 			j+=1
 			var wanted=2 if j>goal.size()-2 else 1
 			if total.get(k,0)>=wanted:continue
-			if _ai_build(t,k):break
+			if ai_build(t,k):break
 	if t.army<(10 if state.meadow else 5) and t.villagers>3 and (state.phase<3 or state.mode==1):
 		var type="bow" if idx==2 else ("raider" if idx==1 else "mage")
-		if not state.session.ai_order(t.id,type).ok:state.session.ai_order(t.id,"sword")
+		if not order.call(t.id,type).ok:order.call(t.id,"sword")
 	if state.elapsed>48 and state.phase<3:
 		if t.race==0:
-			if t.age<2 and t.landmark_build==null:state.session.ai_order(t.id,"human_ironworks" if idx%2==0 else "human_knight_order")
-			elif t.age<3 and t.landmark_build==null:state.session.ai_order(t.id,"human_royal_court" if idx%2==0 else "human_cathedral")
+			if t.age<2 and t.landmark_build==null:order.call(t.id,"human_ironworks" if idx%2==0 else "human_knight_order")
+			elif t.age<3 and t.landmark_build==null:order.call(t.id,"human_royal_court" if idx%2==0 else "human_cathedral")
 			var human_branch=["human_engineering","human_military_discipline","human_royalty"][idx%3]
-			if t.tech.get(human_branch,0)<3:state.session.ai_order(t.id,human_branch)
+			if t.tech.get(human_branch,0)<3:order.call(t.id,human_branch)
 		else:
 			var race_landmarks:Array=R.RACE_LANDMARK_KEYS[t.race]
-			if t.level<2 and t.landmark_build==null:state.session.ai_order(t.id,race_landmarks[idx%2])
-			elif t.level<3 and t.landmark_build==null:state.session.ai_order(t.id,race_landmarks[2+idx%2])
+			if t.level<2 and t.landmark_build==null:order.call(t.id,race_landmarks[idx%2])
+			elif t.level<3 and t.landmark_build==null:order.call(t.id,race_landmarks[2+idx%2])
 			var branch=["wealth","navy","wealth","arcana"][idx]
-			if t.tech[branch]<3:state.session.ai_order(t.id,branch)
-			elif t.level<3:state.session.ai_order(t.id,"crown")
-			elif t.tech.arcana<3:state.session.ai_order(t.id,"arcana")
+			if t.tech[branch]<3:order.call(t.id,branch)
+			elif t.level<3:order.call(t.id,"crown")
+			elif t.tech.arcana<3:order.call(t.id,"arcana")
 	if t.cast==null:
 		var confidence=0.7 if state.phase==3 else 0.48
 		if state.mode==2 and state.elapsed<2+t.id:return
 		if state.rng.randf()<confidence or state.boss<300:
 			var spell="meteor" if (state.rng.randf()<0.45 or idx==3) else "thunder"
-			if not state.session.ai_order(t.id,spell).ok:state.session.ai_order(t.id,"meteor" if spell=="thunder" else "thunder")
+			if not order.call(t.id,spell).ok:order.call(t.id,"meteor" if spell=="thunder" else "thunder")
 
-func plan(t:Dictionary,dt:float):
+func plan(t:Model.Team,dt:float):
 	var g=_owner.get_ref()
 	var free=[]
 	var living=g.combat.troops_of(t)
@@ -75,7 +78,7 @@ func plan(t:Dictionary,dt:float):
 			if site.kind=="gold" and t.campaign==1 and g.elapsed<39:continue
 			if site.team==t.id and g.economy.count(t,"outpost")==0 and g.elapsed>106 and g.economy.can(t,"outpost")=="" and not t.buildings.any(func(b):return b.kind=="outpost"):
 				var place=g.cell(t.id,site.p+Vector2(270,177))
-				if g.construction.check_site(t,"outpost",place)=="":g.session.ai_order(t.id,"outpost",place.x,place.y)
+				if g.construction.check_site(t,"outpost",place)=="":order.call(t.id,"outpost",place.x,place.y)
 		if u.cmd=="attack" or u.cmd=="boss":continue
 		if u.p.distance_to(t.base)<700 and home<(1 if g.elapsed<35 else 2):
 			home+=1
@@ -84,14 +87,14 @@ func plan(t:Dictionary,dt:float):
 	if free.size()<2 and g.phase<3:return
 	if free.is_empty():return
 	if g.phase==3 or (t.campaign>1 and t.campaign%3==2):
-		g.session.ai_squad(t.id,"boss",free)
+		squad.call(t.id,"boss",free)
 		t.campaign+=1
 		return
 	if t.campaign>0 and (t.campaign%4==3 or (t.id==1 and t.campaign==2)):
 		var target=g.teams[(t.id+(3 if t.id==1 else 1))%4]
 		var b=g.economy.first(target,"camp")
 		if b==null:b=g.economy.first(target,"hall")
-		g.session.ai_squad(t.id,"attack",free,b.id)
+		squad.call(t.id,"attack",free,b.id)
 		t.campaign+=1
 		return
 	var dest=null
@@ -107,5 +110,5 @@ func plan(t:Dictionary,dt:float):
 			rank=d
 			dest=s
 	if dest!=null:
-		g.session.ai_squad(t.id,"capture",free,dest.id)
+		squad.call(t.id,"capture",free,dest.id)
 		t.campaign+=1

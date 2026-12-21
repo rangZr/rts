@@ -19,7 +19,7 @@ func snapshot(g, commands: Array) -> Dictionary:
 	var flight = []
 	for t in g.teams:
 		economy.append([t.id,t.race,t.res,t.soul,t.mana,t.age,t.level,t.army,t.villagers,t.score,
-			t.hero_xp,t.hero_level,t.tech,t.landmarks,t.landmark_choice,t.items,t.cool,t.hero_cool,
+			t.hero_xp,t.hero_level,t.tech,t.landmark_snapshot(),t.landmark_choice,t.items,t.cool,t.hero_cool,
 			t.upkeep_remainder,t.worker_timer,t.worker_auto,t.party,t.flag,t.ai_timer,t.hero_boost,t.hero_shield])
 		for u in t.people:
 			units.append([u.id,u.team,u.kind,u.content_id,u.p,u.hp,u.max,u.cmd,u.mark,u.foe,
@@ -33,7 +33,7 @@ func snapshot(g, commands: Array) -> Dictionary:
 		for a in t.train_queue: jobs.append([a.role,a.summon])
 		for a in t.tree_queue: jobs.append([a.b.id,a.remain,a.stage])
 		for a in t.underground_queue: jobs.append([a.b.id,a.remain])
-		queues.append([t.id,jobs,t.landmark_build,t.research,t.research_queue])
+		queues.append([t.id,jobs,t.landmark_build,t.research_snapshot(),t.queue_snapshot()])
 	for s in g.posts:
 		objectives.append([s.id,s.kind,s.p,s.team,s.progress,s.contender,s.units,s.contested,
 			s.reward,s.charge,s.guards_left,s.guard_hp,s.cleanup])

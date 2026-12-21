@@ -2,82 +2,82 @@
 class_name EconomySystem
 extends "res://game/domain/systems/match_system.gd"
 
-func civilian_cap(t:Dictionary)->int:
+func civilian_cap(t:Model.Team)->int:
 	return 9+count(t,"house")*5+(t.level-1)*3
 
-func military_cap(t:Dictionary)->int:
+func military_cap(t:Model.Team)->int:
 	return 9+count(t,"house")*5+(t.level-1)*3
 
-func cap(t:Dictionary)->int:
+func cap(t:Model.Team)->int:
 	# Compatibility alias for older callers that used the single population cap.
 	return civilian_cap(t)
 
-func count(t:Dictionary,k:String)->int:
+func count(t:Model.Team,k:String)->int:
 	return t.count.get(k,0)
 
-func first(t:Dictionary,k:String):
+func first(t:Model.Team,k:String):
 	for b in t.buildings:
 		if b.kind==k and b.build>=1.0 and b.hp>0:return b
 	return null
 
-func has_room(t:Dictionary)->bool:
+func has_room(t:Model.Team)->bool:
 	return t.villagers<civilian_cap(t)
 
-func stationed(t:Dictionary)->int:
+func stationed(t:Model.Team)->int:
 	var n=0
 	for u in t.people:
 		if u.kind in R.TROOPS and not u.away and u.hp>0:n+=1
 	return n
 
-func resource_nodes(t:Dictionary,k:String)->Array:
+func resource_nodes(t:Model.Team,k:String)->Array:
 	var nodes=[]
 	for obj in t.objects:
-		if obj.get("kind","")==k:nodes.append(obj)
+		if obj.kind==k:nodes.append(obj)
 	return nodes
 
-func _finished_buildings(t:Dictionary,k:String)->Array:
+func finished_buildings(t:Model.Team,k:String)->Array:
 	var buildings=[]
 	for b in t.buildings:
 		if b.kind==k and b.build>=1.0 and b.hp>0:buildings.append(b)
 	return buildings
 
-func _nearest_dropoff(t:Dictionary,k:String,p:Vector2):
-	var options=_finished_buildings(t,k)
-	if options.is_empty() and k!="hall":options=_finished_buildings(t,"hall")
+func nearest_dropoff(t:Model.Team,k:String,p:Vector2):
+	var options=finished_buildings(t,k)
+	if options.is_empty() and k!="hall":options=finished_buildings(t,"hall")
 	return closest(t,options,p) if not options.is_empty() else null
 
-func _nearby_mill_count(t:Dictionary,farm:Dictionary)->int:
+func nearby_mill_count(t:Model.Team,farm:Model.Building)->int:
 	var n=0
-	for mill in _finished_buildings(t,"mill"):
+	for mill in finished_buildings(t,"mill"):
 		if mill.p.distance_to(farm.p)<=320.0:n+=1
 	return n
 
-func farm_food_per_minute(t:Dictionary,farm:Dictionary)->int:
+func farm_food_per_minute(t:Model.Team,farm:Model.Building)->int:
 	var workers=0
 	for u in t.people:
-		if u.kind=="worker" and int(u.get("labor",-1))==2 and u.get("site",null)!=null and u.site.get("id",-1)==farm.id:workers+=1
+		if u.kind=="worker" and int(u.labor)==2 and u.site!=null and u.site.id==farm.id:workers+=1
 	var active=maxi(1,workers)
-	return active*(12+_nearby_mill_count(t,farm)*6)
+	return active*(12+nearby_mill_count(t,farm)*6)
 
-func price(t:Dictionary,k:String)->Array:
+func price(t:Model.Team,k:String)->Array:
 	var state=_owner.get_ref()
 	var definition=Content.get_unit_def(str(k))
 	if definition!=null:
 		var unit_cost:Array=definition.cost.duplicate()
-		if t.race==0 and str(k)=="human_knight" and t.landmarks.get("human_knight_order",{}).get("state","")=="completed":unit_cost[0]=maxi(0,int(unit_cost[0])-2)
+		if t.race==0 and str(k)=="human_knight" and t.landmark_status("human_knight_order")=="completed":unit_cost[0]=maxi(0,int(unit_cost[0])-2)
 		if t.race==3 and unit_cost.size()>3 and unit_cost[3]>0:
 			unit_cost[0]+=unit_cost[3]
 			unit_cost[3]=0
 		return unit_cost
-	k=state.mechanic_key(k)
+	k=state.spawn.mechanic_key(k)
 	var building=Content.get_building_def(k)
 	if building==null and not R.COST.has(k):return []
 	var c:Array=building.cost.duplicate() if building!=null else R.COST[k].duplicate()
 	var n:int=t.tech[k]+1 if k in R.SKILLS else (t.level if k=="crown" else 1)
 	for j in c.size():c[j]*=n
-	if t.race==0 and t.landmarks.get("human_ironworks",{}).get("state","")=="completed" and building!=null and k!="hall":
+	if t.race==0 and t.landmark_status("human_ironworks")=="completed" and building!=null and k!="hall":
 		for j in c.size():c[j]=int(floor(float(c[j])*0.85))
-	if t.race==0 and t.landmarks.get("human_knight_order",{}).get("state","")=="completed" and k=="raider":c[0]=maxi(0,c[0]-2)
+	if t.race==0 and t.landmark_status("human_knight_order")=="completed" and k=="raider":c[0]=maxi(0,c[0]-2)
 	# Undead convert food production costs to coin at a fixed 1:1 rate.
 	if t.race==3 and c.size()>3 and c[3]>0:
 		c[0]+=c[3]
@@ -89,50 +89,50 @@ func landmark_price(id:String)->Array:
 	if definition==null:return []
 	return definition.cost.duplicate()
 
-func army_supply(t:Dictionary)->int:
+func army_supply(t:Model.Team)->int:
 	var total:=0
 	for u in t.people:
-		if u.get("locked",false) and u.get("task","")=="train":continue
-		if not u.away and not ["worker","lord"].has(u.kind): total+=unit_supply_for(t,u.get("content_id",u.kind))
+		if u.locked and u.task=="train":continue
+		if not u.away and not ["worker","lord"].has(u.kind): total+=unit_supply_for(t,u.content_id)
 	for tr in t.trains:
-		total+=unit_supply_for(t,str(tr.get("role","sword")))
+		total+=unit_supply_for(t,str(tr.role))
 	return total
 
 func unit_supply(k:String)->int:
 	var state=_owner.get_ref()
 	var definition=Content.get_unit_def(str(k))
 	if definition!=null:return int(definition.supply)
-	return int({"sword":1,"bow":1,"spear":1,"monk":1,"mage":2,"raider":1}.get(state.mechanic_key(k),1))
+	return int({"sword":1,"bow":1,"spear":1,"monk":1,"mage":2,"raider":1}.get(state.spawn.mechanic_key(k),1))
 
-func unit_supply_for(t:Dictionary,k:String)->int:
+func unit_supply_for(t:Model.Team,k:String)->int:
 	var value=unit_supply(k)
-	if t.race==0 and str(k)=="human_colossus" and t.landmarks.get("human_royal_court",{}).get("state","")=="completed":return maxi(1,value-1)
+	if t.race==0 and str(k)=="human_colossus" and t.landmark_status("human_royal_court")=="completed":return maxi(1,value-1)
 	return value
 
-func has_room_for(t:Dictionary,k:String)->bool:
+func has_room_for(t:Model.Team,k:String)->bool:
 	var queued:=0
 	for item in t.train_queue:
-		queued+=unit_supply_for(t,str(item.get("role","sword")))
+		queued+=unit_supply_for(t,str(item.role))
 	return army_supply(t)+queued+unit_supply_for(t,k)<=military_cap(t)
 
-func credit_taxed_gold(t:Dictionary,amount:int)->int:
+func credit_taxed_gold(t:Model.Team,amount:int)->int:
 	var limit=maxi(1,military_cap(t))
 	var ratio=float(army_supply(t))/float(limit)
-	var offset:float=0.10 if t.race==0 and int(t.tech.get("human_royalty",0))>=3 else 0.0
+	var offset:float=0.10 if t.race==0 and int(t.tech.human_royalty)>=3 else 0.0
 	var first_threshold:float=0.60+offset
 	var second_threshold:float=0.85+offset
 	var bp:int=10000 if ratio<=first_threshold else (8500 if ratio<=second_threshold else 7000)
-	var scaled=amount*bp+int(t.get("upkeep_remainder",0))
+	var scaled=amount*bp+int(t.upkeep_remainder)
 	var credit=scaled/10000
 	t.upkeep_remainder=scaled%10000
 	t.res[0]+=credit
 	return credit
 
-func can(t:Dictionary,k:String)->String:
+func can(t:Model.Team,k:String)->String:
 	var state=_owner.get_ref()
 	var requested:=str(k)
 	var definition=Content.get_unit_def(requested)
-	k=state.mechanic_key(requested)
+	k=state.spawn.mechanic_key(requested)
 	if state.winner>=0:return "战斗已经结束"
 	if Content.get_landmark_def(requested)!=null:
 		var landmark=Content.get_landmark_def(requested)
@@ -143,7 +143,7 @@ func can(t:Dictionary,k:String)->String:
 		if t.landmark_build!=null:return "已有地标施工中"
 		var age_key:=str(target_age)
 		if t.landmark_choice.has(age_key) and str(t.landmark_choice[age_key])!=requested:return "该时代已锁定另一座地标"
-		if t.landmarks.get(requested,{}).get("state","") in ["completed","constructing"]:return "该地标已经在施工"
+		if t.landmark_status(requested) in ["completed","constructing"]:return "该地标已经在施工"
 		var landmark_bill=landmark_price(requested)
 		for j in landmark_bill.size():
 			if t.res[j]<landmark_bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],landmark_bill[j]-t.res[j]]
@@ -165,12 +165,12 @@ func can(t:Dictionary,k:String)->String:
 		var tech_age:int=tech_level
 		if t.age<tech_age:return "需要时代 %d"%tech_age
 	if k=="final_verdict":
-		if t.tech.get("final_verdict",0)>=1:return "已经完成终潮裁决研究"
+		if t.tech.final_verdict>=1:return "已经完成终潮裁决研究"
 		var final_age:int=t.age if t.race==0 else t.level
 		if final_age<3 or count(t,"school")==0:return "需要 III 级大厅和魔法学院"
 	if k=="crown" and t.level>=3:return "已经升至顶级"
 	if k=="trade" and count(t,"market")==0:return "先建一座市场"
-	if k=="repair" and _injured(t)==null:return "建筑均完好"
+	if k=="repair" and injured(t)==null:return "建筑均完好"
 	if k=="recruit":
 		if t.lord.away:return "领主正在休养"
 		if t.recruit!=null:return "领主正在招募"
@@ -178,7 +178,7 @@ func can(t:Dictionary,k:String)->String:
 		if not has_room(t):return "请先建民居增加人口"
 	if k in ["meteor","thunder"]:
 		if t.cast!=null:return "已有技能正在蓄力"
-		var spell_tech:int=t.tech.get("human_royalty",0) if t.race==0 else t.tech.get("arcana",0)
+		var spell_tech:int=t.tech.human_royalty if t.race==0 else t.tech.arcana
 		var spell_age:int=t.age if t.race==0 else t.level
 		if k=="thunder" and (spell_age<2 or spell_tech<1 or count(t,"school")==0):return "需要 II 级大厅、魔法建筑和王室 I 级"
 		if k=="meteor" and (spell_age<3 or spell_tech<2 or count(t,"school")==0):return "需要 III 级大厅、魔法建筑和王室 II 级"
@@ -187,7 +187,7 @@ func can(t:Dictionary,k:String)->String:
 	if k=="verdict":
 		var era:int=t.age if t.race==0 else t.level
 		if era<3 or count(t,"school")==0:return "需要 III 级大厅和魔法学院"
-		if t.tech.get("final_verdict",0)<1 and not (t.race!=0 and t.tech.arcana>=3):return "需要完成终潮裁决研究"
+		if t.tech.final_verdict<1 and not (t.race!=0 and t.tech.arcana>=3):return "需要完成终潮裁决研究"
 		if t.mana<80.0:return "需要 80 法力"
 	if k=="soulmist":
 		if t.race!=3:return "只有亡灵可以施放魂雾术"
@@ -199,11 +199,11 @@ func can(t:Dictionary,k:String)->String:
 		if t.res[j]<bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],bill[j]-t.res[j]]
 	return ""
 
-func spend(t:Dictionary,k:String):
+func spend(t:Model.Team,k:String):
 	var cost=price(t,k)
 	for j in cost.size():t.res[j]-=cost[j]
 
-func _injured(t:Dictionary):
+func injured(t:Model.Team):
 	var lowest=1.0
 	var found=null
 	for b in t.buildings:
@@ -214,7 +214,7 @@ func _injured(t:Dictionary):
 			lowest=value
 	return found
 
-func closest(t:Dictionary,list:Array,point:Vector2=Vector2.INF):
+func closest(t:Model.Team,list:Array,point:Vector2=Vector2.INF):
 	if point==Vector2.INF:point=t.lord.p
 	var found=null
 	var d=INF
@@ -225,7 +225,7 @@ func closest(t:Dictionary,list:Array,point:Vector2=Vector2.INF):
 			found=u
 	return found
 
-func _pick_work(t:Dictionary,u:Dictionary)->int:
+func pick_work(t:Model.Team,u:Model.Unit)->int:
 	# When the army is trained from residents, remaining workers fill missing jobs.
 	var busy=[0,0,0,0]
 	for v in t.people:
@@ -238,7 +238,7 @@ func _pick_work(t:Dictionary,u:Dictionary)->int:
 		var supply:int=t.res[[1,2,3,0][i]]
 		var urgency=clampf((float(demand[i])-supply)/demand[i],-0.55,1.0)
 		var weight=1.0+urgency*0.8+(0.16 if i==u.labor else 0.0)
-		var focus_index={"wood":0,"ore":1,"food":2,"gold":3}.get(str(t.get("labor_focus","balanced")),-1)
+		var focus_index={"wood":0,"ore":1,"food":2,"gold":3}.get(str(t.labor_focus),-1)
 		if i==focus_index:weight*=1.35
 		if i==2 and count(t,"farm")==0:weight*=0.44
 		var rank=weight/(1.0+busy[i]*1.35)
@@ -247,7 +247,7 @@ func _pick_work(t:Dictionary,u:Dictionary)->int:
 			selected=i
 	return selected
 
-func find_job(t:Dictionary,u:Dictionary):
+func find_job(t:Model.Team,u:Model.Unit):
 	var state=_owner.get_ref()
 	if t.race!=3:
 		for b in t.buildings:
@@ -266,34 +266,37 @@ func find_job(t:Dictionary,u:Dictionary):
 			u.work=0
 			state.movement.go(t,u,injured.p)
 			return
-	u.labor=_pick_work(t,u)
+	u.labor=pick_work(t,u)
 	var k:String=R.WORK[u.labor]
 	u.dropoff=null
 	if k=="wood":
 		var trees=resource_nodes(t,"tree")
 		u.site=closest(t,trees,u.p) if not trees.is_empty() else null
-		u.dropoff=_nearest_dropoff(t,"wood",u.site.p if u.site!=null else t.base)
+		u.dropoff=nearest_dropoff(t,"wood",u.site.p if u.site!=null else t.base)
 	elif k=="mine":
 		var ore_nodes=resource_nodes(t,"ore")
 		u.site=closest(t,ore_nodes,u.p) if not ore_nodes.is_empty() else null
-		u.dropoff=_nearest_dropoff(t,"mine",u.site.p if u.site!=null else t.base)
+		u.dropoff=nearest_dropoff(t,"mine",u.site.p if u.site!=null else t.base)
 	elif k=="farm":
-		var farms=_finished_buildings(t,"farm")
+		var farms=finished_buildings(t,"farm")
 		u.site=closest(t,farms,u.p) if not farms.is_empty() else null
-		u.dropoff=_nearest_dropoff(t,"mill",u.site.p if u.site!=null else t.base)
+		u.dropoff=nearest_dropoff(t,"mill",u.site.p if u.site!=null else t.base)
 	else:
 		u.site=first(t,"market")
 		if state.meadow:u.site=first(t,"market") if first(t,"market") else (t.sources[1] if t.sources.size()>1 else first(t,"hall"))
 		if u.site!=null:u.dropoff=first(t,"hall")
 	if u.site==null:u.site=t.sources[u.labor] if u.labor<t.sources.size() else first(t,"hall")
-	if u.site.has("hp") and u.site.get("hp",0)<=0:
+	if u.site is Model.Building and u.site.hp<=0:
 		# Forage at the village edge while the assigned source is in ruins.
-		u.site={"p":state.spot(t.id,state.movement.near_tile(t,R.adapt(t.id,Vector2i(-1,4)))),"kind":"forage"}
+		var forage:=Model.Site.new()
+		forage.p=state.spot(t.id,state.movement.near_tile(t,R.adapt(t.id,Vector2i(-1,4))))
+		forage.kind="forage"
+		u.site=forage
 	u.task="travel"
 	state.movement.go(t,u,u.site.p)
 	u.work=state.rng.randf_range(1.8,3.0)
 
-func _worker(t:Dictionary,u:Dictionary,dt:float):
+func worker(t:Model.Team,u:Model.Unit,dt:float):
 	var state=_owner.get_ref()
 	if u.locked:return
 	if not t.threats.is_empty():
@@ -321,7 +324,7 @@ func _worker(t:Dictionary,u:Dictionary,dt:float):
 	# tile away from its centre. Treat that hammering distance as arrival to
 	# prevent large buildings from endlessly repathing at exactly 96 px.
 	var construction_range:=180.0
-	if u.site!=null and u.site.get("kind","") in ["wood","mine","mill"]:construction_range=240.0
+	if u.site!=null and u.site.kind in ["wood","mine","mill"]:construction_range=240.0
 	var arrived:bool=(u.task in ["build","mend"] and u.site!=null and u.p.distance_to(u.site.p)<=construction_range) or state.movement.walk(u,dt,110.0+5*t.tech.wealth)
 	var tool=["axe","pickaxe","knife",""][u.labor]
 	if not arrived:
@@ -347,16 +350,16 @@ func _worker(t:Dictionary,u:Dictionary,dt:float):
 			u.cargo=[1,2,3,0][u.labor]
 			u.task="return"
 			var market=first(t,"market") if u.cargo==0 and not state.meadow else null
-			var destination=market if market!=null else (u.dropoff if u.dropoff!=null and u.dropoff.get("hp",0)>0 else first(t,"hall"))
+			var destination=market if market!=null else (u.dropoff if u.dropoff!=null and u.dropoff.hp>0 else first(t,"hall"))
 			state.movement.go(t,u,destination.p if destination!=null else first(t,"hall").p)
-			if tool=="knife" and u.site.has("field"):u.site.field=0.0
+			if tool=="knife" and u.site is Model.Building:u.site.field=0.0
 		return
 	if u.task=="return":
 		var res:int=u.cargo
 		var mult=1.0+0.3*t.tech.wealth
 		var base=[2,2,1,1][res]
 		var bonus=0
-		if res==3 and u.site!=null and u.site.get("kind","")=="farm":bonus=_nearby_mill_count(t,u.site)*1
+		if res==3 and u.site!=null and u.site.kind=="farm":bonus=nearby_mill_count(t,u.site)*1
 		if u.site.kind=="forage":base=1
 		var yield_amt=roundi(mult*(base+bonus))
 		if res==0:credit_taxed_gold(t,yield_amt)
@@ -367,10 +370,10 @@ func _worker(t:Dictionary,u:Dictionary,dt:float):
 		u.task="idle"
 		state.movement.pose(u,"idle")
 
-func _auto_workers(t:Dictionary,dt:float):
+func auto_workers(t:Model.Team,dt:float):
 	var state=_owner.get_ref()
 	if t.race not in [0,2,3]:return
-	if not t.get("worker_auto",true):
+	if not t.worker_auto:
 		t.worker_pause="自动招募已关闭"
 		return
 	t.worker_ring_angle=fmod(t.worker_ring_angle+dt*TAU/8.0,TAU)
@@ -391,8 +394,8 @@ func _auto_workers(t:Dictionary,dt:float):
 		return
 	t.worker_pause=""
 	t.res[3]-=2
-	var v=state.unit(t,"worker",hall.p+Vector2(state.rng.randf_range(-28,28),state.rng.randf_range(25,48)))
-	v.labor=_pick_work(t,v)
+	var v=state.spawn.unit(t,"worker",hall.p+Vector2(state.rng.randf_range(-28,28),state.rng.randf_range(25,48)))
+	v.labor=pick_work(t,v)
 	find_job(t,v)
 	t.worker_ring=0.0
 	t.worker_ring_flash=0.65

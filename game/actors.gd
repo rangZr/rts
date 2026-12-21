@@ -1,5 +1,6 @@
 @tool
 extends "res://game/paint.gd"
+const Model=preload("res://game/domain/model/types.gd")
 
 @export_enum("潮渊巨兽","王国与单位","效果") var layer:=0
 var view:Rect2
@@ -75,7 +76,7 @@ func _draw():
 			if view.has_point(m.p) and game.vision(m.p):list.append([m.p.y,4,m,t])
 		if t.flagged and game.vision(t.flag):_flag(t.flag,t.id,1.0)
 	for m in game.monsters:
-		if m.get("guardian",false) and view.has_point(m.p) and game.vision(m.p):
+		if m.guardian and view.has_point(m.p) and game.vision(m.p):
 			list.append([m.p.y,4,m,null])
 	list.sort_custom(_depth)
 	for item in list:
@@ -98,7 +99,7 @@ func _draw():
 			0:_tree(obj)
 			1:
 				_building(t,obj)
-				if focus and obj.get("rally")!=null:
+				if focus and obj.rally!=null:
 					draw_dashed_line(obj.p,obj.rally,Color("ffeeada8"),3.0,16.0)
 					_flag(obj.rally,t.id,1.0)
 			2:
@@ -125,18 +126,18 @@ func _title_guards():
 		var p=Vector2(-516*side,257 if t.id<2 else -222)/zoom
 		_model("guard",t.id,p+Vector2(-112*side,-56),Color.WHITE)
 		_flag(p+Vector2(-52*side,18),t.id,1.25)
-		var rider=t.lord.duplicate()
+		var rider=t.lord.drawing_copy()
 		rider.p=p+Vector2(13*side,-21)
 		rider.riding=0 if side==1 else 5
 		_rider(rider)
 		for j in 3:
 			if 7+j>=t.people.size():continue
-			var soldier=t.people[7+j].duplicate()
+			var soldier=t.people[7+j].drawing_copy()
 			soldier.face=side
 			soldier.p=p+Vector2((85+abs(j-1)*23)*side,(j-1)*51)
 			_person(t,soldier)
 
-func _plot(s:Dictionary):
+func _plot(s:Model.Objective):
 	var p=s.p
 	var live=game.vision(s.p)
 	var clr=R.TINT[s.team] if live and s.team>=0 else (GOLD if live else Color("aeb7a5"))
@@ -149,7 +150,7 @@ func _plot(s:Dictionary):
 		gem(p+a*202,5,clr)
 	if live and s.progress>0:rim(p,Vector2.ONE*195,clr,9,s.progress,-PI/2)
 
-func _landmark(s:Dictionary):
+func _landmark(s:Model.Objective):
 	var p=s.p
 	if not game.vision(s.p):
 		# Fog keeps the POI as a readable, style-matched silhouette. Ownership,
@@ -160,7 +161,7 @@ func _landmark(s:Dictionary):
 		return
 	var col=R.TINT[s.team] if s.team>=0 else GOLD
 	var id=s.team if s.team>=0 else 4
-	if s.get("guards_left",0)>0:
+	if s.guards_left>0:
 		# Neutral guardians use the existing Tiny Swords warrior sprite with a
 		# restrained amber tint, keeping the scale and palette consistent with
 		# player units without creating a second asset family.
@@ -193,9 +194,9 @@ func _landmark(s:Dictionary):
 	draw_set_transform(p-Vector2(0,178),0,Vector2.ONE*z)
 	cutbox(Rect2(-75,-22,150,29),Color("122637e6"))
 	gem(Vector2(-60,-8),6,col)
-	label(R.NAME.get(str(s.get("kind","")),"据点"),Vector2(6,-2),16,col,1,2)
-	if s.get("guards_left",0)>0:label("守护者 %d · 等级 %d"%[s.guards_left,s.get("guard_level",1)],Vector2(0,25),14,DANGER,1,4)
-	elif s.get("cleanup",0.0)>0:label("清理中 %.1f"%s.cleanup,Vector2(0,25),14,GOLD,1,4)
+	label(R.NAME.get(str(s.kind),"据点"),Vector2(6,-2),16,col,1,2)
+	if s.guards_left>0:label("守护者 %d · 等级 %d"%[s.guards_left,s.guard_level],Vector2(0,25),14,DANGER,1,4)
+	elif s.cleanup>0:label("清理中 %.1f"%s.cleanup,Vector2(0,25),14,GOLD,1,4)
 	elif s.contested:label("争夺中",Vector2(0,25),16,DANGER,1,4)
 	elif s.progress>0:
 		gauge(Rect2(-69,9,138,10),s.progress,R.TINT[s.contender])
@@ -204,7 +205,7 @@ func _landmark(s:Dictionary):
 	draw_set_transform(Vector2.ZERO)
 
 
-func _pennant(t:Dictionary,p:Vector2,z:float):
+func _pennant(t:Model.Team,p:Vector2,z:float):
 	var s=clampf(0.96/z,0.7,12.0)
 	var label_txt=R.LORDS[t.id]
 	if game.count(game.teams[game.viewer],"beacon")>0 or t.id==game.viewer:label_txt+="  "+str(t.army)+" 兵"
@@ -215,7 +216,7 @@ func _pennant(t:Dictionary,p:Vector2,z:float):
 	label(label_txt,Vector2(0,4),16,R.TINT[t.id],1,1)
 	draw_set_transform(Vector2.ZERO)
 
-func _tree(o:Dictionary):
+func _tree(o:Model.Site):
 	var p:Vector2=o.p
 	var j:int=int(p.x*0.01+p.y*0.04)
 	match o.kind:
@@ -247,13 +248,13 @@ func _flag(p:Vector2,team:int,s:float):
 	gem(Vector2(0,-84),5,GOLD)
 	draw_set_transform(Vector2.ZERO)
 
-func _sheep(t:Dictionary):
+func _sheep(t:Model.Team):
 	for i in 3:
 		var p:Vector2=t.base+Vector2(-202+i*75+sin(time*0.27+i)*16,274+cos(time*0.32+i*41)*19)*Vector2(R.SIDES[t.id],-R.VERTICAL[t.id])
 		if not game.walkable(t,game.cell(t.id,p)):continue
 		anim("world/sheep_grass",p,Vector2(128,128),int(time*7)+i*3,0.96,Vector2(0.5,0.65),i%2==1)
 
-func _building(t:Dictionary,b:Dictionary):
+func _building(t:Model.Team,b:Model.Building):
 	var p:Vector2=b.p
 	var id:int=b.team
 	var k:String=b.kind
@@ -273,7 +274,7 @@ func _building(t:Dictionary,b:Dictionary):
 		h=86
 	elif k=="wall":
 		var col=Color("605451")
-		if b.get("gate",false):
+		if b.gate:
 			_gate_piece(t,b,p,id)
 		else:
 			_wall_piece(t,b,p,col)
@@ -284,7 +285,7 @@ func _building(t:Dictionary,b:Dictionary):
 		if id==game.viewer and h_pos.y<p.y+18 and h_pos.y>p.y-112 and absf(h_pos.x-p.x)<56:alpha=0.61
 		_model(k,id,p,Color(1,1,1,alpha))
 		if b.build<1.0 and t.race==1 and k in ["wood","farm","school"]:
-			var stage=int(b.get("tree_stage",1))
+			var stage=int(b.tree_stage)
 			gauge(Rect2(p.x-31,p.y-108,62,7),b.build,Color("89d58b"))
 			label(["幼苗","成长","成熟"][clampi(stage-1,0,2)],p-Vector2(0,114),12,Color("a9edaa"),1,4)
 		elif b.build<1.0 and t.race==3 and k in ["wood","farm","school","camp","market"]:
@@ -296,11 +297,11 @@ func _building(t:Dictionary,b:Dictionary):
 			if t.race in [0,2]:
 				# Automatic labor is represented at the source. The ring completes
 				# one turn every eight seconds, then a worker appears beside the hall.
-				var ring=clampf(float(t.get("worker_ring",0.0)),0.0,1.0)
-				var ang=float(t.get("worker_ring_angle",0.0))
+				var ring=clampf(float(t.worker_ring),0.0,1.0)
+				var ang=float(t.worker_ring_angle)
 				rim(p-Vector2(0,142),Vector2(38,14),Color("72e0c4"),3.0,ring,ang-PI/2)
 				gem(p-Vector2(0,142)+Vector2.from_angle(ang)*Vector2(38,14),5,Color("ffe08b"))
-				if t.get("worker_ring_flash",0.0)>0.0:gem(p-Vector2(0,142),11,Color("fff0a8"))
+				if t.worker_ring_flash>0.0:gem(p-Vector2(0,142),11,Color("fff0a8"))
 			h=174
 		if k in ["guard","bolt","beacon"]:
 			var crest=p-Vector2(0,97)
@@ -315,7 +316,7 @@ func _building(t:Dictionary,b:Dictionary):
 				h=137
 		if k=="camp":
 			for tr in t.trains:
-				if tr.get("u",{}).get("site",null)!=null and tr.u.site.get("id",-1)==b.id:gauge(Rect2(p.x-39,p.y-116,78,10),1.0-tr.remain/4.0,CYAN)
+				if tr.building_id==b.id:gauge(Rect2(p.x-39,p.y-116,78,10),1.0-tr.remain/4.0,CYAN)
 		if k in ["mine","wood","market"]:
 			var tag={"mine":"ore","wood":"wood","market":"gold"}[k]
 			icon(tag,p+Vector2(-30,17),36)
@@ -331,12 +332,12 @@ func _building(t:Dictionary,b:Dictionary):
 	if b.hp<b.max or (observed!=null and b.id==observed.id):
 		gauge(Rect2(p.x-36,p.y-h,72,8),float(b.hp)/b.max,R.TINT[id])
 
-func _wall_at(t:Dictionary,b:Dictionary,delta:Vector2i):
+func _wall_at(t:Model.Team,b:Model.Building,delta:Vector2i):
 	var n=t.occupied.get(b.tile+delta)
 	if n!=null and n.kind=="wall":return n
 	return null
 
-func _wall_piece(t:Dictionary,b:Dictionary,p:Vector2,col:Color):
+func _wall_piece(t:Model.Team,b:Model.Building,p:Vector2,col:Color):
 	var left=_wall_at(t,b,Vector2i.LEFT)!=null
 	var right=_wall_at(t,b,Vector2i.RIGHT)!=null
 	var up=_wall_at(t,b,Vector2i.UP)!=null
@@ -372,7 +373,7 @@ func _wall_piece(t:Dictionary,b:Dictionary,p:Vector2,col:Color):
 		draw_line(Vector2(p.x-22,p.y-24),Vector2(p.x+22,p.y+22),Color("d3945c",0.76),3)
 		draw_line(Vector2(p.x+22,p.y-24),Vector2(p.x-22,p.y+22),Color("d3945c",0.76),3)
 
-func _gate_piece(t:Dictionary,b:Dictionary,p:Vector2,id:int):
+func _gate_piece(t:Model.Team,b:Model.Building,p:Vector2,id:int):
 	var left=_wall_at(t,b,Vector2i.LEFT)!=null
 	var right=_wall_at(t,b,Vector2i.RIGHT)!=null
 	var up=_wall_at(t,b,Vector2i.UP)!=null
@@ -399,7 +400,7 @@ func _gate_piece(t:Dictionary,b:Dictionary,p:Vector2,id:int):
 		box(p.x-24,p.y-38,16,12,Color("605451",alpha));box(p.x-22,p.y-36,12,7,Color("c7cec1",alpha))
 	if not down:
 		box(p.x-24,p.y+26,16,12,Color("605451",alpha));box(p.x-22,p.y+28,12,7,Color("c7cec1",alpha))
-	if b.get("open",false):
+	if b.open:
 		box(p.x-22,p.y-18,7,36,Color("a55938",alpha))
 		box(p.x+15,p.y-18,7,36,Color("a55938",alpha))
 		box(p.x-22,p.y-18,7,4,Color("d18a51",alpha))
@@ -461,7 +462,7 @@ func _field(p:Vector2,f:float):
 	for e in [Vector2.ZERO,Vector2(116,0),Vector2(0,108),Vector2(116,108)]:_post(tl+e)
 
 
-func _grid(t:Dictionary):
+func _grid(t:Model.Team):
 	if zoom<0.20:return
 	var top=game.cell(t.id,view.position)
 	var end=game.cell(t.id,view.end)
@@ -480,7 +481,7 @@ func _grid(t:Dictionary):
 		for s in game.posts:
 			if s.team==t.id:rim(s.p,Vector2.ONE*536,Color("94d7ffb2"),4)
 
-func _ghost(t:Dictionary):
+func _ghost(t:Model.Team):
 	if app.ui.blocked(app.mouse):return
 	var k:String=app.placement
 	if k=="wall":
@@ -515,7 +516,7 @@ func _ghost(t:Dictionary):
 		draw_dashed_line(p-Vector2(0,120),game.CENTER,Color("b5f7ffb8"),2.4,12.0)
 	if k=="beacon":rim(p,Vector2.ONE*295,Color(1,1,1,0.5),3)
 
-func _person(t:Dictionary,u:Dictionary):
+func _person(t:Model.Team,u:Model.Unit):
 	var p:Vector2=u.p
 	if u.kind=="lord":
 		_rider(u)
@@ -527,7 +528,7 @@ func _person(t:Dictionary,u:Dictionary):
 	# Tiny Swords' lancer uses a 320 px cell; the elf guardian strip is on the
 	# shared 192 px unit grid, so only the legacy team sheets need the larger
 	# source rectangle.
-	var long_pike=base=="lancer" and int(t.get("race",-1))!=1
+	var long_pike=base=="lancer" and int(t.race)!=1
 	var s=0.65 if worker else 0.68
 	var source="pawn_"+u.anim if worker else base+"_"+u.anim
 	if u.anim=="attack":
@@ -538,7 +539,7 @@ func _person(t:Dictionary,u:Dictionary):
 	# The elf roster uses its own silhouettes. Idle is intentionally backed by
 	# the run strip so every unit has a valid animation without duplicating a
 	# nearly identical idle sheet; attack keeps the dedicated action strip.
-	if not worker and int(t.get("race",-1))==1:
+	if not worker and int(t.race)==1:
 		var elf_base={"sword":"swordsman","bow":"ranger","spear":"guardian",
 			"monk":"priest","mage":"mage","raider":"rogue"}.get(u.kind,base)
 		source=elf_base+"_attack" if u.anim=="attack" else elf_base+"_run"
@@ -557,7 +558,7 @@ func _person(t:Dictionary,u:Dictionary):
 	# Use the actual imported atlas height for dedicated race art. Orc sheets are
 	# authored at 2x HD (384px cells) and rendered at half scale so the world
 	# footprint stays identical to the 192px fallback sheets.
-	if int(t.get("race",-1))==2 and not generated_unit:
+	if int(t.race)==2 and not generated_unit:
 		var sheet=tex(sprite_key)
 		if sheet!=null and sheet.get_height()>0:
 			var cell_size=float(sheet.get_height())
@@ -580,19 +581,19 @@ func _person(t:Dictionary,u:Dictionary):
 	if u.kind!="worker" and not t.lord.away and u.p.distance_to(t.lord.p)<190 and not t.threats.is_empty():
 		_star(p+Vector2(-12,-65),GOLD,3.0)
 
-func _unit_sprite_key(t:Dictionary,u:Dictionary,source:String)->String:
+func _unit_sprite_key(t:Model.Team,u:Model.Unit,source:String)->String:
 	# Prefer the converted supplied sheets for every legacy race. They are
 	# normalized to six 192 px frames, so the normal animation path can render
 	# them without special-case cropping. Missing future art falls back to the
 	# human spearman sheet in Match.unit_art_key().
-	var race=int(t.get("race",-1))
-	if race==3 and str(u.get("kind",""))=="worker":
+	var race=int(t.race)
+	if race==3 and str(u.kind)=="worker":
 		# Undead workers use the human farmer placeholder until undead labour art
 		# is available. Keep their gameplay role and economy unchanged.
 		var human_worker="0/"+source
 		if ResourceLoader.exists("res://art/"+human_worker+".png"):return human_worker
-	if race in [1,2,3] and str(u.get("kind",""))!="worker":
-		var supplied=game.unit_art_key(str(u.get("content_id","")))
+	if race in [1,2,3] and str(u.kind)!="worker":
+		var supplied=game.unit_art_key(str(u.content_id))
 		if supplied!="" and ResourceLoader.exists("res://art/"+supplied+".png"):return supplied
 	if race==2:
 		var preferred="orc/"+source
@@ -607,15 +608,15 @@ func _unit_sprite_key(t:Dictionary,u:Dictionary,source:String)->String:
 		if alt!="" and ResourceLoader.exists("res://art/orc/"+alt+".png"):return "orc/"+alt
 	return str(t.id)+"/"+source
 
-func _generated_direction_row(u:Dictionary)->int:
+func _generated_direction_row(u:Model.Unit)->int:
 	var delta:=Vector2.ZERO
-	var path=u.get("path",PackedVector2Array())
+	var path=u.path
 	if path is PackedVector2Array and path.size()>0:
 		delta=path[0]-u.p
-	elif u.get("target",null) is Vector2:
+	elif u.target is Vector2:
 		delta=u.target-u.p
 	if delta.length_squared()<4.0:
-		delta=Vector2(float(u.get("face",1)),0)
+		delta=Vector2(float(u.face),0)
 	# Generated rows are front, back, left, right. Positive screen Y is the
 	# front-facing row, negative screen Y is the back-facing row.
 	if absf(delta.x)>absf(delta.y):return 2 if delta.x<0 else 3
@@ -625,15 +626,15 @@ func _elf_unit_name(kind:String)->String:
 	return {"sword":"swordsman","bow":"ranger","spear":"guardian",
 		"monk":"priest","mage":"mage","raider":"rogue"}.get(kind,"swordsman")
 
-func _death_sprite(corpse:Dictionary)->bool:
-	var death=corpse.get("death",{})
-	if death.is_empty():return false
-	var source=str(death.get("source","warrior"))+"_death"
-	var team=int(death.get("team",-1))
+func _death_sprite(corpse:Model.Corpse)->bool:
+	var death=corpse.death
+	if death==null:return false
+	var source=str(death.source)+"_death"
+	var team=int(death.team)
 	if team<0 or team>3:return false
-	var age=float(corpse.get("age",0.0))
-	var race=int(death.get("race",-1))
-	var kind=str(corpse.get("kind",""))
+	var age=float(corpse.age)
+	var race=int(death.race)
+	var kind=str(corpse.kind)
 	var key=str(team)+"/"+source
 	var frame_count=8
 	var duration=0.8
@@ -664,10 +665,10 @@ func _death_sprite(corpse:Dictionary)->bool:
 	elif sheet!=null and sheet.get_height()>192:
 		cell=Vector2(320,320)
 		offset=Vector2(0.5,0.62)
-	anim(key,corpse.p,cell,frame,draw_scale,offset,int(death.get("face",1))<0,Color.WHITE)
+	anim(key,corpse.p,cell,frame,draw_scale,offset,int(death.face)<0,Color.WHITE)
 	return true
 
-func _rider(u:Dictionary):
+func _rider(u:Model.Unit):
 	var p:Vector2=u.p
 	var t:int=u.team
 	if t==game.viewer and not app.selection.has(u.id):
@@ -724,7 +725,7 @@ func _rider(u:Dictionary):
 		draw_colored_polygon(PackedVector2Array([n-Vector2(9,0),n+Vector2(9,0),n+Vector2(0,10)]),GOLD)
 		if app.show_names:label("领主",n-Vector2(0,6),16,GOLD,1,3)
 
-func _wanderer(t:Dictionary,w:Dictionary):
+func _wanderer(t:Model.Team,w:Model.Site):
 	var p:Vector2=w.p
 	anim("0/pawn_idle",p,Vector2(192,192),int(time*8)+w.id,0.64,Vector2(0.5,0.7),w.id%2==0,Color("e4ceb5"))
 	if t.id==game.viewer and app.screen!="title":
@@ -733,10 +734,10 @@ func _wanderer(t:Dictionary,w:Dictionary):
 		icon("gold",q,21)
 		if w==t.recruit:rim(q,Vector2(16,16),GOLD,3)
 
-func _monster(m:Dictionary):
+func _monster(m:Model.Monster):
 	var p:Vector2=m.p
-	if m.get("warn",0.0)>0:
-		var f=clampf(m.warn/maxf(0.01,m.get("duration",1.0)),0.0,1.0)
+	if m.warn>0:
+		var f=clampf(m.warn/maxf(0.01,m.duration),0.0,1.0)
 		rim(p,Vector2(74,41),DANGER,4.0)
 		rim(p,Vector2(74,41)*maxf(0.1,f),Color("ffce7a"),4.0)
 		label("!",p-Vector2(0,26),32,Color("fff574"),1,4)
@@ -744,8 +745,8 @@ func _monster(m:Dictionary):
 	var frame=int(m.age*9)
 	var tint=Color("ff9977") if m.flash>0 else Color.WHITE
 	var attack=m.strike>0
-	if m.get("guardian",false):
-		var type=int(m.get("guardian_type",0))
+	if m.guardian:
+		var type=int(m.guardian_type)
 		# Temporary neutral guardian stand-ins use the existing small monster
 		# sprites. This keeps the silhouette distinct from player troops while
 		# avoiding a second asset family until dedicated guardian art is added.
@@ -847,7 +848,7 @@ func _storm():
 	label("风暴  航速减缓",c-Vector2(0,115),18,Color("e6c8ff"),1,3)
 
 
-func _charging(t:Dictionary):
+func _charging(t:Model.Team):
 	var s=t.cast
 	var p:Vector2=s.origin.p-Vector2(0,138)
 	var f=1.0-s.time/s.total

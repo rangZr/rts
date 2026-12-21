@@ -4,49 +4,71 @@ extends "res://game/domain/systems/match_system.gd"
 
 var buckets={}
 
-func revive_time(t:Dictionary)->float:
+func revive_time(t:Model.Team)->float:
 	return 20.0+8.0*maxi(0,t.hero_level-1)
 
-func make_corpse(v:Dictionary,owner_team:int=-1):
+func make_corpse(v:Model.Vital,owner_team:int=-1):
 	var state=_owner.get_ref()
 	# Corpses are passive timed records. They cannot be selected, moved or
 	# destroyed by another player, and their value expires naturally.
-	var victim_team=int(v.get("team",-1))
+	var victim_team=int(v.team)
 	var owner=owner_team if owner_team>=0 and owner_team<state.teams.size() else victim_team
 	if owner<0 or owner>=state.teams.size():owner=state.viewer
 	if owner<0 or owner>=state.teams.size():return
-	var death={}
-	if v.has("race"):
-		var kind=str(v.get("kind","warrior"))
-		death={"race":int(v.get("race",-1)),"team":victim_team,
-			"source":("pawn" if kind=="worker" else R.PERSON.get(kind,"warrior")),
-			"face":int(v.get("face",1))}
-	state.teams[owner].corpses.append({"id":state.new_id(),"p":v.p,"kind":v.get("kind","unit"),"age":0.0,"life":24.0,"death":death})
+	var death=null
+	if (v is Model.Unit):
+		var kind=str(v.kind)
+		death=Model.Death.new()
+		death.race=int(v.race)
+		death.team=victim_team
+		death.source=("pawn" if kind=="worker" else R.PERSON.get(kind,"warrior"))
+		death.face=int(v.face)
+	var corpse:=Model.Corpse.new()
+	corpse.id=state.new_id()
+	corpse.p=v.p
+	corpse.kind=v.kind
+	corpse.age=0.0
+	corpse.life=24.0
+	corpse.death=death
+	state.teams[owner].corpses.append(corpse)
 
-func _age_corpses(t:Dictionary,dt:float):
+func age_corpses(t:Model.Team,dt:float):
 	for corpse in t.corpses.duplicate():
 		corpse.age+=dt
 		if corpse.age>=corpse.life:t.corpses.erase(corpse)
 
-func unit_stats(u:Dictionary)->Array:
+func unit_stats(u:Model.Unit)->Array:
 	if u.kind=="lord":return Content.groups.heroes[u.race].stats
-	var definition=Content.get_unit_def(str(u.get("content_id","")))
+	var definition=Content.get_unit_def(str(u.content_id))
 	if definition!=null:return definition.combat_stats()
 	return R.SOLDIER.get(str(u.kind),R.SOLDIER["sword"]).duplicate()
 
 func missile(i:int,k:String,origin:Vector2,hit:Vector2,dmg:int,duration:float,enemy=null):
 	var state=_owner.get_ref()
 	var flight=ceili(duration/R.STEP)
-	state.shots.append({"kind":k,"team":i,"start":origin,"p":origin,"end":hit,"pow":dmg,"duration":flight*R.STEP,
-		"eta":(state.turn+flight)*R.STEP,"born":state.turn,"due":state.turn+flight,"age":0.0,"enemy":enemy,"id":state.new_id()})
+	var shot:=Model.Projectile.new()
+	shot.kind=k
+	shot.team=i
+	shot.start=origin
+	shot.p=origin
+	shot.end=hit
+	shot.pow=dmg
+	shot.duration=flight*R.STEP
+	shot.eta=(state.turn+flight)*R.STEP
+	shot.born=state.turn
+	shot.due=state.turn+flight
+	shot.age=0.0
+	shot.enemy=enemy
+	shot.id=state.new_id()
+	state.shots.append(shot)
 
-func _rank(a:Dictionary,b:Dictionary)->bool:
+func rank(a:Model.Projectile,b:Model.Projectile)->bool:
 	var state=_owner.get_ref()
 	if a.due!=b.due:return a.due<b.due
 	if a.team!=b.team:return state.priority[a.team]<state.priority[b.team]
 	return a.id<b.id
 
-func _projectiles(dt:float):
+func projectiles(dt:float):
 	var state=_owner.get_ref()
 	var due=[]
 	for s in state.shots:
@@ -57,15 +79,15 @@ func _projectiles(dt:float):
 		if s.kind in ["arrow","bow"]:s.p.y-=sin(f*PI)*(57 if s.enemy==null else 20)
 		if state.turn>=s.due:due.append(s)
 	if due.is_empty():return
-	due.sort_custom(_rank)
+	due.sort_custom(rank)
 	for s in due:
 		state.shots.erase(s)
 		if s.enemy!=null:
 			if s.enemy.hp>0:hit(s.enemy,s.pow,s.team)
 		elif state.winner<0:
-			_hurt_boss(s)
+			hurt_boss(s)
 
-func _hurt_boss(s:Dictionary):
+func hurt_boss(s:Model.Projectile):
 	var state=_owner.get_ref()
 	var t=state.teams[s.team]
 	var dmg=mini(state.boss,s.pow)
@@ -88,7 +110,13 @@ func _hurt_boss(s:Dictionary):
 		state.audio("blast" if s.kind in ["meteor","verdict"] else "spark")
 	state.emit("burst" if s.kind in ["meteor","verdict"] else "bolt",s.end,0.52,"",s.team)
 	state.emit("damage" if not big else "crit",s.end+Vector2((s.team%2*2-1)*35,-50+28*int(s.team/2)),0.94,str(dmg),s.team)
-	state.logbook.push_front({"when":state.elapsed,"kind":s.kind,"team":s.team,"amount":dmg,"hp":state.boss})
+	var entry:=Model.Event.new()
+	entry.when=state.elapsed
+	entry.kind=s.kind
+	entry.team=s.team
+	entry.amount=dmg
+	entry.hp=state.boss
+	state.logbook.push_front(entry)
 	if state.logbook.size()>12:state.logbook.pop_back()
 	var ratio=float(state.boss)/state.full
 	var next=3 if ratio<=0.1 else (2 if ratio<=0.3 else (1 if ratio<=0.7 else 0))
@@ -104,7 +132,7 @@ func _hurt_boss(s:Dictionary):
 		state.audio("win" if state.winner==state.viewer else "loss")
 		state.shake=0.65
 
-func damage_monster(m:Dictionary,dmg:int,team:int):
+func damage_monster(m:Model.Monster,dmg:int,team:int):
 	var state=_owner.get_ref()
 	if m.hp<=0:return
 	m.hp-=dmg
@@ -129,7 +157,7 @@ func damage_monster(m:Dictionary,dmg:int,team:int):
 		missile(t.id,"echo",m.p,CENTER,40 if m.kind=="tentacle" else 12,m.p.distance_to(CENTER)/800.0)
 	state.emit("splash",m.p,0.65)
 
-func damage_building(t:Dictionary,b:Dictionary,dmg:int):
+func damage_building(t:Model.Team,b:Model.Building,dmg:int):
 	var state=_owner.get_ref()
 	if b.hp<=0:return
 	b.hp-=dmg
@@ -142,8 +170,7 @@ func damage_building(t:Dictionary,b:Dictionary,dmg:int):
 	b.hp=0
 	if b.build>=1:t.count[b.kind]=maxi(0,state.economy.count(t,b.kind)-1)
 	if Content.get_landmark_def(b.kind)!=null:
-		var landmark_state=t.landmarks.get(b.kind,{})
-		if str(landmark_state.get("state",""))=="constructing":
+		if t.landmark_status(b.kind)=="constructing":
 			t.landmark_build=null
 			t.landmark_choice.erase(str(Content.get_landmark_def(b.kind).age))
 			t.landmarks.erase(b.kind)
@@ -159,7 +186,7 @@ func damage_building(t:Dictionary,b:Dictionary,dmg:int):
 				state.field.set_solid(state.absolute(t.id,q),false)
 				state.occupied_all.erase(state.absolute(t.id,q))
 	for u in t.people:
-		if u.kind=="worker" and u.site!=null and u.site.has("id") and u.site.id==b.id and not u.locked:
+		if u.kind=="worker" and u.site!=null and u.site.id==b.id and not u.locked:
 			if u.cargo<0:u.task="idle"
 	state.emit("burst",b.p,0.8)
 	if t.id==state.viewer:
@@ -175,7 +202,7 @@ func boss_shore(p:Vector2)->bool:
 	var d=p.distance_to(CENTER)
 	return d>=420.0 and d<=1050.0
 
-func _structures(t:Dictionary,dt:float):
+func structures(t:Model.Team,dt:float):
 	var state=_owner.get_ref()
 	if t.race==1:
 		var living=0
@@ -216,7 +243,7 @@ func _structures(t:Dictionary,dt:float):
 			missile(t.id,cast.kind,p,CENTER,cast.power,cast.travel)
 			t.cast=null
 
-func init_unit(u:Dictionary):
+func init_unit(u:Model.Unit):
 	u.cmd="idle"
 	u.mark=0
 	u.anchor=u.p
@@ -232,13 +259,13 @@ func init_unit(u:Dictionary):
 		u.max=Content.groups.heroes[u.race].stats[0]
 		u.hp=u.max
 
-func troops_of(t:Dictionary,with_lord:=false)->Array:
+func troops_of(t:Model.Team,with_lord:=false)->Array:
 	var arr=[]
 	for u in t.people:
 		if can_select(u) and (with_lord or u.kind!="lord"):arr.append(u)
 	return arr
 
-func can_select(u:Dictionary)->bool:
+func can_select(u:Model.Unit)->bool:
 	return not u.away and u.hp>0 and (u.kind in R.TROOPS or u.kind=="lord")
 
 func refresh_buckets():
@@ -249,14 +276,14 @@ func refresh_buckets():
 			if can_select(u):_register(u)
 		for b in t.buildings:_register(b)
 	for m in g.monsters:
-		if m.get("warn",0.0)<=0:_register(m)
+		if m.warn<=0:_register(m)
 
-func _register(obj:Dictionary):
+func _register(obj:Model.Vital):
 	var key=Vector2i((obj.p/448).floor())
 	if not buckets.has(key):buckets[key]=[]
 	buckets[key].append(obj)
 
-func enemy(t:Dictionary,p:Vector2,r:float,other:bool,buildings:=true):
+func enemy(t:Model.Team,p:Vector2,r:float,other:bool,buildings:=true):
 	var best=null
 	var low=INF
 	var key=Vector2i((p/448).floor())
@@ -267,40 +294,40 @@ func enemy(t:Dictionary,p:Vector2,r:float,other:bool,buildings:=true):
 			if nearby==null:continue
 			for v in nearby:
 				if v.hp<=0 or v.team==t.id:continue
-				if v.get("guardian",false):
+				if (v is Model.Monster and v.guardian):
 					# Neutral point guardians are persistent combat units. They are
 					# valid targets on the meadow map and do not use warning timers.
 					if not other:continue
-				elif v.has("warn"):
+				elif (v is Model.Monster):
 					if v.target!=t.id or v.warn>0:continue
-				elif not other or v.get("away",false):continue
-				if v.has("build") and (not buildings or (v.kind=="hall" and v.hp==1)):continue
+				elif not other or v.away:continue
+				if (v is Model.Building) and (not buildings or (v.kind=="hall" and v.hp==1)):continue
 				var d=p.distance_squared_to(v.p)
 				if d>r*r:continue
 				# When a player enemy is also in range, defensive emplacements
 				# prioritize the invading army. Guardians remain valid fallback
 				# targets once no hostile player unit is nearby.
-				if v.get("guardian",false):d+=70000
-				if v.has("build"):d+=65000
+				if (v is Model.Monster and v.guardian):d+=70000
+				if (v is Model.Building):d+=65000
 				if d<low:
 					low=d
 					best=v
 	return best
 
-func hit(v:Dictionary,amount:int,source:int):
+func hit(v:Model.Vital,amount:int,source:int):
 	var g=_owner.get_ref()
 	if v.hp<=0:return
-	if v.team>=0 and v.kind=="lord" and g.teams[v.team].get("hero_shield",0.0)>0.0:
+	if v.team>=0 and v.kind=="lord" and g.teams[v.team].hero_shield>0.0:
 		amount=roundi(amount*0.55)
-	if v.get("guardian",false):
+	if (v is Model.Monster and v.guardian):
 		g.objective.guardian_struck(v,amount,source)
 		return
-	if v.has("warn"):
+	if (v is Model.Monster):
 		damage_monster(v,amount,source)
 		return
-	if v.get("away",false):return
+	if v.away:return
 	var t=g.teams[v.team]
-	if v.has("build"):
+	if (v is Model.Building):
 		damage_building(t,v,amount)
 		return
 	v.hp-=amount
@@ -339,17 +366,17 @@ func strike(t,u,v,stats):
 	var aura_radius=190.0+(30.0 if "royal_banner" in t.items else 0.0)
 	var aura=1.25 if u.kind!="lord" and not lord.away and u.p.distance_to(lord.p)<aura_radius else 1.0
 	var hero_bonus=1.0
-	if t.get("hero_boost",0.0)>0.0 and u.kind!="lord":hero_bonus=1.22
+	if t.hero_boost>0.0 and u.kind!="lord":hero_bonus=1.22
 	var counter_bonus:=0
-	var definition=Content.get_unit_def(str(u.get("content_id","")))
+	var definition=Content.get_unit_def(str(u.content_id))
 	if definition!=null and v!=null:
-		var defenses=v.get("defense_tags",[])
-		if v.has("build"):defenses=["建筑"]
-		elif v.has("warn"):defenses=["巨兽"] if v.kind in ["kraken","tentacle"] else ["轻型"]
+		var defenses=v.defense_tags if v is Model.Unit else []
+		if (v is Model.Building):defenses=["建筑"]
+		elif (v is Model.Monster):defenses=["巨兽"] if v.kind in ["kraken","tentacle"] else ["轻型"]
 		for defense in defenses:counter_bonus+=int(definition.counter_damage.get(defense,0))
 	var tag_mult=1.0 if definition!=null else _tag_multiplier(u,v)
-	var military_bonus:float=1.0+float(t.tech.get("navy",0))*0.2 if t.race!=0 else 1.0
-	var damage=roundi((stats[1]+counter_bonus)*u.get("damage_scale",1.0)*aura*hero_bonus*military_bonus*tag_mult)
+	var military_bonus:float=1.0+float(t.tech.navy)*0.2 if t.race!=0 else 1.0
+	var damage=roundi((stats[1]+counter_bonus)*u.damage_scale*aura*hero_bonus*military_bonus*tag_mult)
 	u.cool=stats[3]
 	u.hold=0.43
 	g.movement.pose(u,"attack")
@@ -376,19 +403,19 @@ func strike(t,u,v,stats):
 				g.emit("heal",other.p,0.55)
 				break
 
-func _tag_multiplier(u:Dictionary,v):
+func _tag_multiplier(u:Model.Unit,v):
 	if v==null:return 1.0
-	var defense=v.get("defense_tags",[])
-	if v.has("build"):
+	var defense=v.defense_tags if v is Model.Unit else []
+	if (v is Model.Building):
 		defense=["建筑"]
-	elif v.has("warn"):
+	elif (v is Model.Monster):
 		defense=["巨兽"] if v.kind in ["kraken","tentacle"] else ["轻型"]
-	for attack in u.get("attack_tags",[]):
+	for attack in u.attack_tags:
 		for target in defense:
 			if attack=="反"+target:return 1.35
 	return 1.0
 
-func maintain(t:Dictionary,dt:float):
+func maintain(t:Model.Team,dt:float):
 	var g=_owner.get_ref()
 	var l=t.lord
 	if l.revive>0:

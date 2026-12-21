@@ -1,4 +1,5 @@
 extends SceneTree
+const Model=preload("res://game/domain/model/types.gd")
 ## Barracks cards must consume the paid order and finish as real soldiers.
 const Game=preload("res://game/match.gd")
 var checks:=0
@@ -10,10 +11,10 @@ func check(ok:bool,msg:String):
 		failures+=1
 		printerr("FAIL ",msg)
 
-func count_content(t:Dictionary,id:String)->int:
+func count_content(t:Model.Team,id:String)->int:
 	var n:=0
 	for u in t.people:
-		if str(u.get("content_id",""))==id and not u.away:n+=1
+		if str(u.content_id)==id and not u.away:n+=1
 	return n
 
 func _initialize():

@@ -2,10 +2,10 @@
 class_name ProductionSystem
 extends "res://game/domain/systems/match_system.gd"
 
-func roster_for_building(t:Dictionary,building_kind:String)->Array:
+func roster_for_building(t:Model.Team,building_kind:String)->Array:
 	return Content.roster(t.race,building_kind)
 
-func _train(t:Dictionary,dt:float):
+func train(t:Model.Team,dt:float):
 	var state=_owner.get_ref()
 	# Drain paid production orders into the correct building type. Camp and
 	# school slots are independent, while the shared queue preserves click
@@ -13,7 +13,7 @@ func _train(t:Dictionary,dt:float):
 	var started:=true
 	while started and not t.train_queue.is_empty():
 		started=false
-		var queued:Dictionary=t.train_queue[0]
+		var queued:Model.Training=t.train_queue[0]
 		var train_def=Content.get_unit_def(str(queued.role))
 		var required_building=training_site(queued.role)
 		var building=null
@@ -28,7 +28,13 @@ func _train(t:Dictionary,dt:float):
 				building=candidate
 				break
 		if building==null:break
-		t.trains.append({"role":queued.role,"content_id":queued.content_id,"remain":float(train_def.train_time if train_def!=null else 4.0),"building_id":building.id,"summon":queued.summon})
+		var active_job:=Model.Training.new()
+		active_job.role=queued.role
+		active_job.content_id=queued.content_id
+		active_job.remain=float(train_def.train_time if train_def!=null else 4.0)
+		active_job.building_id=building.id
+		active_job.summon=queued.summon
+		t.trains.append(active_job)
 		t.train_queue.pop_front()
 		started=true
 	for tr in t.trains.duplicate():
@@ -37,23 +43,23 @@ func _train(t:Dictionary,dt:float):
 			if candidate.id==tr.building_id:
 				building=candidate
 				break
-		if building==null or building.get("hp",0)<=0 or building.build<1.0:
+		if building==null or building.hp<=0 or building.build<1.0:
 			t.trains.erase(tr)
 			continue
 		tr.remain-=dt
 		if tr.remain>0:continue
 		var muster=building.rally
-		var u=state.unit(t,str(tr.content_id),building.p)
+		var u=state.spawn.unit(t,str(tr.content_id),building.p)
 		u.task="patrol"
 		t.trains.erase(tr)
 		state.movement.assign_formation(t)
 		if muster!=null:state.movement.send(t,[u],"march",muster)
 		state.emit("ring",u.p,0.6,"",t.id)
 		if t.id==state.viewer:
-			state.notice(state.unit_label(t,tr.role)+" 已编入守军",state.viewer)
+			state.notice(state.spawn.unit_label(t,tr.role)+" 已编入守军",state.viewer)
 			state.audio("finish")
 
-func cancel_training(t:Dictionary,index:int)->String:
+func cancel_training(t:Model.Team,index:int)->String:
 	var state=_owner.get_ref()
 	# The visible queue is ordered with active camp jobs first, followed by
 	# paid orders waiting for an available camp. Cancelling either entry removes
@@ -61,23 +67,23 @@ func cancel_training(t:Dictionary,index:int)->String:
 	if index<0:return "无效的训练队列项"
 	var role:String=""
 	if index<t.trains.size():
-		var active:Dictionary=t.trains[index]
+		var active:Model.Training=t.trains[index]
 		role=str(active.role)
 		t.trains.remove_at(index)
 	else:
 		var queued_index:int=index-t.trains.size()
 		if queued_index<0 or queued_index>=t.train_queue.size():return "训练队列项已失效"
-		var queued:Dictionary=t.train_queue[queued_index]
+		var queued:Model.Training=t.train_queue[queued_index]
 		role=str(queued.role)
 		t.train_queue.remove_at(queued_index)
 	var refund:Array=state.economy.price(t,role)
 	for j in refund.size():t.res[j]+=refund[j]
 	if t.id==state.viewer:
-		state.notice("已取消训练 · "+state.unit_label(t,role),t.id)
+		state.notice("已取消训练 · "+state.spawn.unit_label(t,role),t.id)
 		state.audio("coin")
 	return ""
 
-func enqueue_research(t:Dictionary,k:String)->String:
+func enqueue_research(t:Model.Team,k:String)->String:
 	var state=_owner.get_ref()
 	var requested:=str(k)
 	if requested in R.SKILLS and t.race==0:return "人类使用 V2 科技线"
@@ -95,9 +101,9 @@ func enqueue_research(t:Dictionary,k:String)->String:
 	if total>=4:return "研究队列已满"
 	var next_level:int=current_level+1
 	for item in t.research_queue:
-		if str(item.get("line",""))==key:next_level=maxi(next_level,int(item.get("level",0))+1)
-	if t.research!=null and str(t.research.get("line",""))==key:
-		next_level=maxi(next_level,int(t.research.get("level",0))+1)
+		if str(item.line)==key:next_level=maxi(next_level,int(item.level)+1)
+	if t.research!=null and str(t.research.line)==key:
+		next_level=maxi(next_level,int(t.research.level)+1)
 	if next_level>max_level:return "已经升至顶级"
 	var definition=Content.get_tech_def(requested)
 	var bill:Array
@@ -114,7 +120,12 @@ func enqueue_research(t:Dictionary,k:String)->String:
 	for j in bill.size():
 		if t.res[j]<bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],bill[j]-t.res[j]]
 	for j in bill.size():t.res[j]-=bill[j]
-	var entry={"line":key,"id":requested,"level":next_level,"remain":duration,"total":duration}
+	var entry:=Model.Research.new()
+	entry.line=key
+	entry.id=requested
+	entry.level=next_level
+	entry.remain=duration
+	entry.total=duration
 	if t.research==null:t.research=entry
 	else:t.research_queue.append(entry)
 	if t.id==state.viewer:state.notice(str(definition.name if definition!=null else R.NAME.get(key,key))+"已入队 · %.0f 秒"%duration,t.id)
@@ -122,7 +133,7 @@ func enqueue_research(t:Dictionary,k:String)->String:
 	if hall!=null:state.emit("ring",hall.p,0.8,"",t.id)
 	return ""
 
-func _advance_research(t:Dictionary,dt:float):
+func advance_research(t:Model.Team,dt:float):
 	var state=_owner.get_ref()
 	if t.research==null and not t.research_queue.is_empty():t.research=t.research_queue.pop_front()
 	if t.research==null:return
@@ -140,10 +151,10 @@ func _advance_research(t:Dictionary,dt:float):
 	t.research=null
 	if not t.research_queue.is_empty():t.research=t.research_queue.pop_front()
 
-func check_training(t:Dictionary,id:String)->StringName:
+func check_training(t:Model.Team,id:String)->StringName:
 	var state=_owner.get_ref()
 	var unit=Content.get_unit_def(id)
-	var key=state.mechanic_key(id)
+	var key=state.spawn.mechanic_key(id)
 	var era:int=t.age if t.race==0 else t.level
 	if t.cool.get(key,0.0)>0:return &"cooldown"
 	if unit!=null:
@@ -166,10 +177,10 @@ func training_site(id:String)->String:
 	if unit!=null:return unit.required_building
 	return "school" if id in ["monk","mage"] else "camp"
 
-func training_message(t:Dictionary,id:String,code:StringName)->String:
+func training_message(t:Model.Team,id:String,code:StringName)->String:
 	var state=_owner.get_ref()
 	var unit=Content.get_unit_def(id)
-	var key=state.mechanic_key(id)
+	var key=state.spawn.mechanic_key(id)
 	match code:
 		&"cooldown":return "冷却还剩 %.1f 秒"%t.cool[key]
 		&"wrong_race":return "该单位不属于当前种族"
@@ -183,11 +194,15 @@ func training_message(t:Dictionary,id:String,code:StringName)->String:
 				if t.res[j]<bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],bill[j]-t.res[j]]
 	return ""
 
-func enqueue(team:Dictionary,id:String,quote:String):
+func enqueue(team:Model.Team,id:String,quote:String):
 	var state=_owner.get_ref()
 	state.economy.spend(team,quote)
-	team.train_queue.append({"role":quote,"content_id":id,"summon":team.race in [1,3]})
-	_train(team,0.0)
+	var waiting_job:=Model.Training.new()
+	waiting_job.role=quote
+	waiting_job.content_id=id
+	waiting_job.summon=team.race in [1,3]
+	team.train_queue.append(waiting_job)
+	train(team,0.0)
 	if team.id==state.viewer:
-		state.notice(state.unit_label(team,quote)+"已加入训练队列",team.id)
+		state.notice(state.spawn.unit_label(team,quote)+"已加入训练队列",team.id)
 		state.audio("coin")

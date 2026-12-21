@@ -26,7 +26,7 @@ func _initialize():
 	# able to damage a nearby soldier, and clear before occupation begins.
 	var combat=Game.new(0,19)
 	var guarded=combat.posts.filter(func(s):return s.guards_left>0)[0]
-	var guardians=combat.monsters.filter(func(m):return m.get("guardian",false) and m.post_id==guarded.id)
+	var guardians=combat.monsters.filter(func(m):return m.guardian and m.post_id==guarded.id)
 	check(guarded.guards_left>0 and guardians.size()==guarded.guards_left,"interest point spawns guardian entities")
 	var defender=combat.teams[0].people.filter(func(u):return u.kind in R.TROOPS)[0]
 	defender.p=guarded.p+Vector2(58,0)
@@ -39,8 +39,8 @@ func _initialize():
 	combat.troops.hit(combat,guardians[0],20,0)
 	check(guardians[0].hp<guardian_hp,"soldier damage reaches guardian")
 	for guardian in combat.monsters.duplicate():
-		if guardian.get("guardian",false) and guardian.post_id==guarded.id:combat.troops.hit(combat,guardian,9999,0)
-	check(guarded.guards_left==0 and guarded.cleanup==5.0 and combat.monsters.filter(func(m):return m.get("guardian",false) and m.post_id==guarded.id).is_empty(),"guardian camp enters cleanup after clear")
+		if guardian.guardian and guardian.post_id==guarded.id:combat.troops.hit(combat,guardian,9999,0)
+	check(guarded.guards_left==0 and guarded.cleanup==5.0 and combat.monsters.filter(func(m):return m.guardian and m.post_id==guarded.id).is_empty(),"guardian camp enters cleanup after clear")
 	for i in 100:combat.troops.objectives(combat,R.STEP)
 	check(guarded.cleanup<=0.001,"guardian camp cleanup expires")
 	for team in g.teams:

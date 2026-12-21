@@ -14,3 +14,8 @@ func _init(id: StringName, slot: int, at_tick: int, number: int, fields: Diction
 	tick=at_tick
 	sequence=number
 	payload=fields.duplicate(true)
+
+const Result=preload("command_result.gd")
+
+func result(code: StringName=&"ok", text: String="") -> Result:
+	return Result.new(code,text)

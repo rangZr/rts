@@ -5,16 +5,31 @@ extends "res://game/domain/systems/match_system.gd"
 var surge_at=440
 var incoming=[]
 
-func _spawn(t:Dictionary,k:String,p:Vector2,warn:float,attacker:=-1):
+func spawn(t:Model.Team,k:String,p:Vector2,warn:float,attacker:=-1):
 	var state=_owner.get_ref()
 	var hp=int((75+state.phase*19)*(2.1 if k=="tentacle" else (1.2 if k=="invasion" else 1.0)))
-	var m={"kind":k,"id":state.new_id(),"p":p,"spawn":p,"max":hp,"hp":hp,"target":t.id,"team":attacker,
-		"warn":warn,"duration":warn,"hit":0.35,"flash":0.0,"age":0.0,"strike":0.0,"victim":null,"home":t.base}
+	var m:=Model.Monster.new()
+	m.kind=k
+	m.id=state.new_id()
+	m.p=p
+	m.spawn=p
+	m.max=hp
+	m.hp=hp
+	m.target=t.id
+	m.team=attacker
+	m.warn=warn
+	m.duration=warn
+	m.hit=0.35
+	m.flash=0.0
+	m.age=0.0
+	m.strike=0.0
+	m.victim=null
+	m.home=t.base
 	state.monsters.append(m)
 	state.lookup[m.id]=m
 	t.threats.append(m)
 
-func _waves(dt:float):
+func waves(dt:float):
 	var state=_owner.get_ref()
 	if state.mode==1 and state.elapsed<300.0:
 		# Keep the beast visually present, but defer its hostile production until
@@ -33,7 +48,7 @@ func _waves(dt:float):
 			for i in count_m:
 				var spread=(i-(count_m-1)*0.5)*68
 				var p=CENTER+dir*ring+dir.orthogonal()*spread
-				_spawn(t,"slime" if i==0 or state.phase==0 else "eye",p,1.6+0.25*i)
+				spawn(t,"slime" if i==0 or state.phase==0 else "eye",p,1.6+0.25*i)
 		state.notice("第 %d 波海潮 · 守住领地"%state.wave_index,1)
 		state.audio("alarm")
 	if state.elapsed>=state.next_arm:
@@ -44,7 +59,7 @@ func _waves(dt:float):
 				aim=t.buildings[state.rng.randi_range(1,t.buildings.size()-1)]
 			var toward=(t.base-CENTER).normalized()
 			var tentacle_pos=CENTER+toward*([620.0,510.0,390.0,260.0][state.phase])+toward.orthogonal()*state.rng.randf_range(-54.0,54.0)
-			_spawn(t,"tentacle",tentacle_pos,2.8)
+			spawn(t,"tentacle",tentacle_pos,2.8)
 		state.notice("潮渊触手即将破水",3)
 	if state.phase>=1 and state.elapsed>state.next_weather:
 		state.next_weather=state.elapsed+34.0
@@ -79,7 +94,7 @@ func _waves(dt:float):
 			m.hit=1.8 if tent else 1.5
 			m.strike=0.55
 			var damage=roundi((12+state.phase*2)*(1.55 if tent else 1.0)*(1.20 if night() else 1.0))
-			if aim.has("tile"):state.combat.damage_building(t,aim,damage)
+			if (aim is Model.Building):state.combat.damage_building(t,aim,damage)
 			else:
 				state.combat.hit(aim,damage,m.team)
 		if m.age>24 or (tent and m.age>13):

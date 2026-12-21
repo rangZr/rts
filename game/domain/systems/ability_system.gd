@@ -2,7 +2,7 @@
 class_name AbilitySystem
 extends "res://game/domain/systems/match_system.gd"
 
-func hero_xp(t:Dictionary,amount:int):
+func hero_xp(t:Model.Team,amount:int):
 	var state=_owner.get_ref()
 	if amount<=0:return
 	t.hero_xp+=amount
@@ -13,7 +13,7 @@ func hero_xp(t:Dictionary,amount:int):
 		t.lord.hp=t.lord.max
 		if t.id==state.viewer:state.notice("领主升至 %d 级"%t.hero_level,t.id)
 
-func hero_cast(t:Dictionary,slot:int)->String:
+func hero_cast(t:Model.Team,slot:int)->String:
 	var state=_owner.get_ref()
 	if slot<1 or slot>3:return "无效领主技能"
 	if t.lord.away:return "领主正在休养"
@@ -40,7 +40,7 @@ func hero_cast(t:Dictionary,slot:int)->String:
 	state.emit("ring",t.lord.p,1.0,"",t.id)
 	return ""
 
-func tower(t:Dictionary):
+func tower(t:Model.Team):
 	var state=_owner.get_ref()
 	var available=[]
 	for b in t.buildings:
@@ -50,9 +50,9 @@ func tower(t:Dictionary):
 func flight_time(p:Vector2)->float:
 	return maxf(0.25,p.distance_to(CENTER)/615.0)
 
-func power(t:Dictionary,k:String)->int:
+func power(t:Model.Team,k:String)->int:
 	var state=_owner.get_ref()
-	var spell_level:int=t.tech.get("human_royalty",0) if t.race==0 else t.tech.get("arcana",0)
+	var spell_level:int=t.tech.human_royalty if t.race==0 else t.tech.arcana
 	var arc:float=1.0+spell_level*0.20
 	if "tide_lens" in t.items:arc*=1.08
 	if k=="thunder":return roundi((88+min(3,state.economy.count(t,"bolt"))*12)*arc)
@@ -60,13 +60,13 @@ func power(t:Dictionary,k:String)->int:
 	if k=="verdict":return maxi(1,roundi(state.full*0.08))
 	return 0
 
-func travel(t:Dictionary,k:String)->float:
+func travel(t:Model.Team,k:String)->float:
 	if k=="meteor":return 1.1
 	if k=="verdict":return 1.2
 	var b=tower(t)
 	return flight_time(b.p-Vector2(0,124)) if b!=null else 0.0
 
-func _cast(t:Dictionary,k:String):
+func cast(t:Model.Team,k:String):
 	var state=_owner.get_ref()
 	var source=tower(t) if k=="thunder" else state.economy.first(t,"hall")
 	var wait=0.9 if k=="thunder" else (2.2 if k=="meteor" else 2.5)
@@ -74,11 +74,19 @@ func _cast(t:Dictionary,k:String):
 	t.mana-=float(ability.cost)
 	t.cool[k]=float(ability.cooldown)
 	var speed=travel(t,k)
-	t.cast={"kind":k,"origin":source,"team":t.id,"time":wait,"total":wait,
-		"travel":speed,"power":power(t,k),"end":state.elapsed+wait+ceili(speed/R.STEP)*R.STEP}
+	var cast_job:=Model.Cast.new()
+	cast_job.kind=k
+	cast_job.origin=source
+	cast_job.team=t.id
+	cast_job.time=wait
+	cast_job.total=wait
+	cast_job.travel=speed
+	cast_job.power=power(t,k)
+	cast_job.end=state.elapsed+wait+ceili(speed/R.STEP)*R.STEP
+	t.cast=cast_job
 	if t.id==state.viewer or state.phase==3:state.audio("charge")
 
-func interrupt(t:Dictionary):
+func interrupt(t:Model.Team):
 	var state=_owner.get_ref()
 	if t.cast==null:return
 	var kind=t.cast.kind

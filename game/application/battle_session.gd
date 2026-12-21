@@ -16,6 +16,8 @@ var _accumulator=0.0
 
 func _init(state):
 	_source=weakref(state)
+	state.ai.order=ai_order
+	state.ai.squad=ai_squad
 	view=ReadModel.new(state)
 
 func tick() -> int:

@@ -4,7 +4,7 @@ extends "res://game/domain/systems/match_system.gd"
 const Valley=preload("res://game/valley.gd")
 const RANK={"spear":0,"sword":1,"raider":2,"lord":3,"bow":4,"mage":5,"monk":6}
 
-func rebuild_paths(t:Dictionary):
+func rebuild_paths(t:Model.Team):
 	var state=_owner.get_ref()
 	var g:AStarGrid2D=t.route
 	if not state.meadow:
@@ -26,10 +26,10 @@ func rebuild_paths(t:Dictionary):
 			f.p=state.spot(t.id,near_tile(t,state.cell(t.id,f.p)))
 			if t.recruit!=null and t.recruit.id==f.id:go(t,t.lord,f.p)
 	for b in t.buildings:
-		if b.kind=="wall" and b.get("gate",false):
-			state.field.set_solid(state.absolute(t.id,b.tile),not b.get("open",false))
+		if b.kind=="wall" and b.gate:
+			state.field.set_solid(state.absolute(t.id,b.tile),not b.open)
 
-func walkable(t:Dictionary,c:Vector2i)->bool:
+func walkable(t:Model.Team,c:Vector2i)->bool:
 	var state=_owner.get_ref()
 	if not state.meadow:return R.ground(c) and not t.occupied.has(c)
 	var q=state.absolute(t.id,c)
@@ -40,10 +40,10 @@ func walkable(t:Dictionary,c:Vector2i)->bool:
 		# Unfinished walls are scaffolds and remain passable. A completed
 		# wall blocks everyone, while its own open gate remains usable.
 		if occupied.build<1.0:return true
-		return occupied.get("gate",false) and occupied.team==t.id
+		return (occupied is Model.Building and occupied.gate) and occupied.team==t.id
 	return true
 
-func near_tile(t:Dictionary,c:Vector2i,origin:=Vector2.INF)->Vector2i:
+func near_tile(t:Model.Team,c:Vector2i,origin:=Vector2.INF)->Vector2i:
 	var state=_owner.get_ref()
 	if walkable(t,c):return c
 	var best=Vector2i.ZERO
@@ -61,20 +61,20 @@ func near_tile(t:Dictionary,c:Vector2i,origin:=Vector2.INF)->Vector2i:
 		if low<INF:return best
 	return best
 
-func _get_path(t:Dictionary,from:Vector2i,to:Vector2i)->PackedVector2Array:
+func get_path(t:Model.Team,from:Vector2i,to:Vector2i)->PackedVector2Array:
 	var state=_owner.get_ref()
 	var sealed=[]
 	if state.meadow:
 		for side in state.teams:
 			for gate in side.buildings:
-				if gate.kind=="wall" and gate.get("gate",false) and gate.get("open",false) and gate.team!=t.id:
+				if gate.kind=="wall" and gate.gate and gate.open and gate.team!=t.id:
 					state.field.set_solid(state.absolute(side.id,gate.tile),true)
 					sealed.append(gate)
 	var path:PackedVector2Array=t.route.get_point_path(state.absolute(t.id,from),state.absolute(t.id,to)) if state.meadow else t.route.get_point_path(from,to)
 	for gate in sealed:state.field.set_solid(state.absolute(gate.team,gate.tile),false)
 	return path
 
-func go(t:Dictionary,u:Dictionary,dest:Vector2):
+func go(t:Model.Team,u:Model.Unit,dest:Vector2):
 	var state=_owner.get_ref()
 	u.target=dest
 	var cur=state.cell(t.id,u.p)
@@ -87,7 +87,7 @@ func go(t:Dictionary,u:Dictionary,dest:Vector2):
 		# automatic gates respond to the player's intended path immediately.
 		for gate in t.buildings:
 			if u.kind=="worker" and u.task in ["travel","labor","return"]:continue
-			if gate.kind!="wall" or not gate.get("gate",false) or gate.get("open",false) or not gate.get("auto_gate",false) or gate.build<1.0:continue
+			if gate.kind!="wall" or not gate.gate or gate.open or not gate.auto_gate or gate.build<1.0:continue
 			var closest=Geometry2D.get_closest_point_to_segment(gate.p,u.p,dest)
 			if closest.distance_to(gate.p)<72.0 and u.p.distance_to(dest)>96.0:
 				gate.open=true
@@ -99,7 +99,7 @@ func go(t:Dictionary,u:Dictionary,dest:Vector2):
 	# nearby fallback tile for occupied buildings.
 	var path:PackedVector2Array=[]
 	var probe_gate=walkable(t,requested_end)
-	if probe_gate:path=_get_path(t,cur,requested_end)
+	if probe_gate:path=get_path(t,cur,requested_end)
 	if path.is_empty() and state.meadow and probe_gate:
 		# A closed automatic gate can be the only missing edge in an otherwise
 		# valid route. Open candidate gates, rebuild the grid, and try the real
@@ -107,20 +107,20 @@ func go(t:Dictionary,u:Dictionary,dest:Vector2):
 		# after it has already completed one passage.
 		for gate in t.buildings:
 			if u.kind=="worker" and u.task in ["travel","labor","return"]:continue
-			if gate.kind!="wall" or not gate.get("gate",false) or gate.get("open",false) or not gate.get("auto_gate",false):continue
+			if gate.kind!="wall" or not gate.gate or gate.open or not gate.auto_gate:continue
 			gate.open=true
 			gate.passage_until=state.elapsed+2.4
 			state.field.set_solid(state.absolute(t.id,gate.tile),false)
-			path=_get_path(t,cur,requested_end)
+			path=get_path(t,cur,requested_end)
 			if path.is_empty():
 				end=near_tile(t,requested_end,u.p)
-				path=_get_path(t,cur,end)
+				path=get_path(t,cur,end)
 			if not path.is_empty():break
 	if path.is_empty():
 		if not walkable(t,end):
 			end=near_tile(t,end,u.p)
 			dest=state.spot(t.id,end)
-		path=_get_path(t,cur,end)
+		path=get_path(t,cur,end)
 	if path.size()>1:path.remove_at(0)
 	if path.is_empty():
 		u.path.clear()
@@ -130,7 +130,7 @@ func go(t:Dictionary,u:Dictionary,dest:Vector2):
 	u.path=path
 	u.repath=false
 
-func walk(u:Dictionary,dt:float,speed:float)->bool:
+func walk(u:Model.Unit,dt:float,speed:float)->bool:
 	u.walk=false
 	if u.path.is_empty():
 		# Buildings occupy their destination tile, so workers stop at the
@@ -160,12 +160,12 @@ func walk(u:Dictionary,dt:float,speed:float)->bool:
 	u.walk=true
 	return u.path.is_empty()
 
-func pose(u:Dictionary,anim:String):
+func pose(u:Model.Unit,anim:String):
 	if u.anim!=anim:
 		u.anim=anim
 		u.anim_time=0.0
 
-func assign_formation(t:Dictionary):
+func assign_formation(t:Model.Team):
 	var n=0
 	for u in t.people:
 		if u.kind not in R.TROOPS or u.away:continue
@@ -175,14 +175,14 @@ func assign_formation(t:Dictionary):
 		u.next=0
 		n+=1
 
-func _lord(t:Dictionary,u:Dictionary,dt:float):
+func lord(t:Model.Team,u:Model.Unit,dt:float):
 	var state=_owner.get_ref()
 	if t.recruit==null:
 		move(t,u,dt)
 		return
 	walk(u,dt,255)
 	if u.p.distance_to(t.recruit.p)<52:
-		var v=state.unit(t,"worker",t.recruit.p)
+		var v=state.spawn.unit(t,"worker",t.recruit.p)
 		v.labor=(t.villagers-1)%4
 		t.wanderers.erase(t.recruit)
 		t.recruit=null
@@ -194,7 +194,7 @@ func _lord(t:Dictionary,u:Dictionary,dt:float):
 			state.audio("finish")
 			state.notice("流民加入 · 居民 %d 人"%t.villagers,state.viewer)
 
-func direct(t:Dictionary,p:Vector2)->bool:
+func direct(t:Model.Team,p:Vector2)->bool:
 	var state=_owner.get_ref()
 	if state.ground(t.id,state.cell(t.id,p)):
 		if t.recruit!=null:
@@ -205,7 +205,7 @@ func direct(t:Dictionary,p:Vector2)->bool:
 		return true
 	return false
 
-func receive(t:Dictionary,order:String,ids:Array,x:int,y:int)->String:
+func receive(t:Model.Team,order:String,ids:Array,x:int,y:int)->String:
 	var g=_owner.get_ref()
 	var list=[]
 	var ids_seen={}
@@ -220,7 +220,7 @@ func receive(t:Dictionary,order:String,ids:Array,x:int,y:int)->String:
 			u.rally=p
 			if t.id==g.viewer:g.emit("ring",p,0.64,"",t.id)
 			return ""
-		if u.has("cmd") and g.combat.can_select(u):list.append(u)
+		if (u is Model.Unit) and g.combat.can_select(u):list.append(u)
 	if list.is_empty():return "请先框选军队或领主"
 	if order=="stance":
 		for u in list:
@@ -238,10 +238,10 @@ func receive(t:Dictionary,order:String,ids:Array,x:int,y:int)->String:
 	if order in ["capture","follow","attack"]:
 		target=g.lookup.get(x)
 		if target==null:return "目标已离开"
-		if order=="capture" and not target.has("poi"):return "请选择据点"
+		if order=="capture" and not (target is Model.Objective):return "请选择据点"
 		if order=="capture" and not list.any(func(v):return v.kind in R.TROOPS):return "需要至少一名士兵占领"
-		if order=="attack" and (target.team==t.id or not target.has("hp") or target.kind=="worker"):return "请选择敌军或敌方建筑"
-		if order=="follow" and (target.team!=t.id or not target.has("cmd")):return "只能跟随友军"
+		if order=="attack" and (target.team==t.id or not (target is Model.Vital) or target.kind=="worker"):return "请选择敌军或敌方建筑"
+		if order=="follow" and (target.team!=t.id or not (target is Model.Unit)):return "只能跟随友军"
 		pos=target.p
 	if order=="boss":
 		pos=Vector2.ZERO
@@ -252,7 +252,7 @@ func receive(t:Dictionary,order:String,ids:Array,x:int,y:int)->String:
 		g.audio("select")
 	return ""
 
-func send(t:Dictionary,list:Array,order:String,pos:Vector2,target=null):
+func send(t:Model.Team,list:Array,order:String,pos:Vector2,target=null):
 	var g=_owner.get_ref()
 	if list.is_empty():return
 	var at=Vector2.ZERO
@@ -327,16 +327,16 @@ func _walk_to(u,dt,speed):
 		u.dust=0.46
 		if u.kind=="lord" or (u.id+g.turn)%3==0:g.emit("dust",u.p,0.28)
 
-func move(t:Dictionary,u:Dictionary,dt:float):
+func move(t:Model.Team,u:Model.Unit,dt:float):
 	var g=_owner.get_ref()
 	if u.hold>0:return
 	var is_lord=u.kind=="lord"
 	var stats=Content.groups.heroes[u.race].stats if is_lord else g.combat.unit_stats(u)
-	var speed=stats[4]*1.12*u.get("speed_scale",1.0)
+	var speed=stats[4]*1.12*u.speed_scale
 	u.scan-=dt
 	u.dust-=dt
 	var target=g.lookup.get(u.mark)
-	if u.cmd in ["attack","follow"] and (target==null or target.get("away",false) or target.hp<=0):
+	if u.cmd in ["attack","follow"] and (target==null or target.away or target.hp<=0):
 		u.cmd="hold"
 		u.anchor=u.p
 		u.mark=0
@@ -345,7 +345,7 @@ func move(t:Dictionary,u:Dictionary,dt:float):
 	if u.cmd=="attack":u.foe=target.id
 	elif u.scan<=0:
 		u.scan=0.26+0.03*(u.id%5)
-		var r=[386,252,stats[2]*u.get("range_scale",1.0)+16][u.stance]
+		var r=[386,252,stats[2]*u.range_scale+16][u.stance]
 		if u.cmd=="march" and not u.path.is_empty():r=stats[2] if u.stance==0 else 0
 		if u.cmd in ["capture","boss","follow"] and u.anchor.distance_to(u.p)>296:r=stats[2]+18
 		if u.cmd=="idle" and not is_lord and u.stance!=2:r=438
@@ -357,10 +357,10 @@ func move(t:Dictionary,u:Dictionary,dt:float):
 			u.next=0.0
 			if u.foe==0 and u.cmd!="idle" and u.stance!=2:go(t,u,u.anchor)
 	var foe=g.lookup.get(u.foe)
-	if foe!=null and foe.hp>0 and not foe.get("away",false):
+	if foe!=null and foe.hp>0 and not foe.away:
 		var reach=stats[2]
-		if foe.has("build"):reach+=32*maxi(R.area(foe.kind).x,R.area(foe.kind).y)
-		elif foe.has("warn"):reach+=43
+		if (foe is Model.Building):reach+=32*maxi(R.area(foe.kind).x,R.area(foe.kind).y)
+		elif (foe is Model.Monster):reach+=43
 		if u.p.distance_to(foe.p)<=reach:
 			u.walk=false
 			u.path.clear()
@@ -414,7 +414,7 @@ func space_out():
 				if g.field.open_tile(ac) and ac==Valley.tile(a.p):a.p-=push
 				if g.field.open_tile(bc) and bc==Valley.tile(b.p):b.p+=push
 
-func reroute(t:Dictionary,b:Dictionary):
+func reroute(t:Model.Team,b:Model.Building):
 	var g=_owner.get_ref()
 	for u in t.people:
 		if u.away:continue

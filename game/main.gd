@@ -1,4 +1,5 @@
 extends Node2D
+const Model=preload("res://game/domain/model/types.gd")
 
 const R = preload("res://game/rules.gd")
 const MatchState = preload("res://game/match.gd")
@@ -550,13 +551,13 @@ func _act(k:String):
 		else:world.notice("城墙已改为城门",world.viewer)
 		return
 	if k=="gate_toggle":
-		if selected==null or selected.kind!="wall" or not selected.get("gate",false) or selected.team!=world.viewer:
+		if selected==null or selected.kind!="wall" or not selected.gate or selected.team!=world.viewer:
 			problem("先选中己方城门")
 			return
 		_order(k,selected.id)
 		return
 	if k=="gate_auto":
-		if selected==null or selected.kind!="wall" or not selected.get("gate",false) or selected.team!=world.viewer:
+		if selected==null or selected.kind!="wall" or not selected.gate or selected.team!=world.viewer:
 			problem("先选中己方城门")
 			return
 		_order(k,selected.id)
@@ -632,11 +633,11 @@ func _click_world():
 	# Neutral guardians are combat entities attached to an interest point.  A
 	# click on their silhouette should select the point itself so the HUD never
 	# treats the internal `guardian` kind as a normal selectable object.
-	if found!=null and found.get("guardian",false):
+	if found!=null and found is Model.Monster and found.guardian:
 		var guardian_post=null
-		var guardian_post_id=int(found.get("post_id",0))
+		var guardian_post_id=int(found.post_id)
 		for candidate in world.posts:
-			if int(candidate.get("id",0))==guardian_post_id:
+			if int(candidate.id)==guardian_post_id:
 				guardian_post=candidate
 				break
 		if guardian_post!=null:found=guardian_post
@@ -645,7 +646,7 @@ func _click_world():
 	if found!=null and found.kind=="wall":
 		_clear_selection()
 		return
-	if found!=null and found.get("team",-1)==world.viewer and found.has("cmd") and world.troops.can_select(found):
+	if found!=null and found.team==world.viewer and (found is Model.Unit) and world.troops.can_select(found):
 		var list=[found]
 		_choose(list,add_pick,true)
 		return
@@ -695,7 +696,7 @@ func _object_at(m:Vector2,orders:=false):
 	for t in world.teams:
 		if t.id!=world.viewer and not world.vision(m):continue
 		var b=t.occupied.get(world.cell(t.id,m))
-		if b and b.has("build"):return b
+		if b and (b is Model.Building):return b
 		for site in t.buildings:
 			if absf(site.p.x-m.x)<R.area(site.kind).x*30 and m.y<site.p.y and m.y>site.p.y-92:return site
 	return null
@@ -714,9 +715,9 @@ func _prune_selection():
 		selected=world.lookup.get(selection[0]) if selection.size()>0 else null
 		if selection.is_empty():context_ui=false
 	if selected==null:return
-	if selected.has("hp") and selected.hp<=0:_clear_selection()
+	if (selected is Model.Vital) and selected.hp<=0:_clear_selection()
 	elif selected!=null and selected.kind=="wanderer" and not world.teams[world.viewer].wanderers.has(selected):_clear_selection()
-	elif selected!=null and selected.team!=world.viewer and not selected.has("poi") and not world.vision(selected.p):_clear_selection()
+	elif selected!=null and selected.team!=world.viewer and not (selected is Model.Objective) and not world.vision(selected.p):_clear_selection()
 
 func _choose(units:Array,add:bool,toggle:bool):
 	cancel()
@@ -768,7 +769,7 @@ func _context(p:Vector2,from_map:=false):
 		if nearby!=null and nearby.kind=="wanderer":
 			var err=_order("recruit",nearby.id)
 			if err!="":problem(err)
-		elif nearby!=null and nearby.has("poi"):
+		elif nearby!=null and (nearby is Model.Objective):
 			selected=nearby
 			context_ui=true
 			problem("选择士兵后点击据点执行占领")
@@ -776,14 +777,14 @@ func _context(p:Vector2,from_map:=false):
 		return
 	if p.length()<(415 if from_map else 180):
 		_button("to_boss")
-	elif nearby!=null and nearby.has("poi"):
+	elif nearby!=null and (nearby is Model.Objective):
 		if not _has_soldier():
 			problem("需要至少一名士兵占领")
 			return
 		_squad("capture",nearby.id)
-	elif nearby!=null and nearby.has("hp") and nearby.team!=world.viewer and nearby.kind!="worker":
+	elif nearby!=null and (nearby is Model.Vital) and nearby.team!=world.viewer and nearby.kind!="worker":
 		_squad("attack",nearby.id)
-	elif nearby!=null and nearby.has("cmd") and nearby.team==world.viewer:_squad("follow",nearby.id)
+	elif nearby!=null and (nearby is Model.Unit) and nearby.team==world.viewer:_squad("follow",nearby.id)
 	else:_squad("march",roundi(p.x),roundi(p.y))
 
 func _has_soldier()->bool:

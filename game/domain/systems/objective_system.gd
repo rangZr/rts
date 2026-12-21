@@ -2,26 +2,42 @@
 class_name ObjectiveSystem
 extends "res://game/domain/systems/match_system.gd"
 const Valley=preload("res://game/valley.gd")
-func _spawn_guardians():
+func spawn_guardians():
 	var state=_owner.get_ref()
 	# Neutral camps use real combat entities. They stay bound to the point,
 	# patrol inside its radius and become normal targets for player attacks.
 	for s in state.posts:
-		var total:int=s.get("guards_left",0)
+		var total:int=s.guards_left
 		if total<=0:continue
-		var hp_each:int=64+int(s.get("guard_level",1))*14
+		var hp_each:int=64+int(s.guard_level)*14
 		s.guard_hp=total*hp_each
 		for i in total:
 			var angle=TAU*float(i)/maxi(1,total)
 			var p=s.p+Vector2.from_angle(angle)*(42.0+12.0*(i%2))
-			var m={"kind":"guardian","guardian":true,"guardian_type":i%3,"post_id":s.id,
-				"id":state.new_id(),"p":p,"spawn":p,"home":s.p,"max":hp_each,"hp":hp_each,
-				"team":-1,"target":-1,"warn":0.0,"duration":0.0,"hit":0.0,
-				"flash":0.0,"age":0.0,"strike":0.0,"victim":null}
+			var m:=Model.Monster.new()
+			m.kind="guardian"
+			m.guardian=true
+			m.guardian_type=i%3
+			m.post_id=s.id
+			m.id=state.new_id()
+			m.p=p
+			m.spawn=p
+			m.home=s.p
+			m.max=hp_each
+			m.hp=hp_each
+			m.team=-1
+			m.target=-1
+			m.warn=0.0
+			m.duration=0.0
+			m.hit=0.0
+			m.flash=0.0
+			m.age=0.0
+			m.strike=0.0
+			m.victim=null
 			state.monsters.append(m)
 			state.lookup[m.id]=m
 
-func guardian_struck(m:Dictionary,dmg:int,team:int):
+func guardian_struck(m:Model.Monster,dmg:int,team:int):
 	var state=_owner.get_ref()
 	if m==null or m.hp<=0:return
 	m.hp-=dmg
@@ -33,8 +49,8 @@ func guardian_struck(m:Dictionary,dmg:int,team:int):
 	state.monsters.erase(m)
 	state.lookup.erase(m.id)
 	if post!=null:
-		post.guards_left=maxi(0,int(post.get("guards_left",0))-1)
-		post.guard_hp=maxi(0,int(post.get("guard_hp",0))-m.max)
+		post.guards_left=maxi(0,int(post.guards_left)-1)
+		post.guard_hp=maxi(0,int(post.guard_hp)-m.max)
 		if post.guards_left==0 and post.team<0:
 			post.cleanup=5.0
 			post.contender=-1
@@ -46,7 +62,7 @@ func guardian_struck(m:Dictionary,dmg:int,team:int):
 		if state.teams[team].race==3:state.teams[team].soul+=1
 	state.emit("splash",m.p,0.65)
 
-func grant_relic_item(t:Dictionary):
+func grant_relic_item(t:Model.Team):
 	var state=_owner.get_ref()
 	if t.items.size()>=3:return
 	var order=["iron_seal","royal_banner","tide_lens"]
@@ -66,7 +82,7 @@ func guardian_step(dt:float):
 	# living target only within this phase. A lethal strike forces a rescan.
 	var nearest={}
 	for m in g.monsters.duplicate():
-		if not m.get("guardian",false) or m.hp<=0:continue
+		if not m.guardian or m.hp<=0:continue
 		m.age+=dt
 		m.flash=maxf(0.0,m.flash-dt)
 		m.hit=maxf(0.0,m.hit-dt)
@@ -87,12 +103,12 @@ func guardian_step(dt:float):
 		if target!=null:
 			var dist=m.p.distance_to(target.p)
 			if dist>54.0:
-				m.p=m.p.move_toward(target.p,dt*(58.0+post.get("guard_level",1)*7.0))
+				m.p=m.p.move_toward(target.p,dt*(58.0+post.guard_level*7.0))
 				m.strike=0.0
 			elif m.hit<=0.0:
 				m.hit=1.15
 				m.strike=0.48
-				g.combat.hit(target,roundi(9.0+post.get("guard_level",1)*3.0),-1)
+				g.combat.hit(target,roundi(9.0+post.guard_level*3.0),-1)
 			else:
 				m.strike=0.0
 			var home=post.p+Vector2.from_angle(float(m.id))*36.0
@@ -103,9 +119,9 @@ func objectives(dt:float):
 	guardian_step(dt)
 	for s in g.posts:
 		# Neutral guardians must be cleared before the capture clock starts.
-		if s.team<0 and s.get("guards_left",0)>0:
+		if s.team<0 and s.guards_left>0:
 			continue
-		if s.team<0 and s.get("cleanup",0.0)>0.0:
+		if s.team<0 and s.cleanup>0.0:
 			s.cleanup=maxf(0.0,s.cleanup-dt)
 			continue
 		var sides=[0,0,0,0]
@@ -157,7 +173,7 @@ func objectives(dt:float):
 				if s.reward>=42 and g.economy.has_room(t):
 					s.reward=0
 					var p=g.spot(t.id,g.movement.near_tile(t,g.cell(t.id,s.p+Vector2(0,102))))
-					var v=g.unit(t,"raider",p)
+					var v=g.spawn.unit(t,"raider",p)
 					v.cmd="hold"
 					g.emit("ring",p,1.0,"",s.team)
 					if t.id==g.viewer:g.notice("雇佣兵已在营地报到",t.id)

@@ -1,4 +1,5 @@
 extends SceneTree
+const Model=preload("res://game/domain/model/types.gd")
 const Game=preload("res://game/match.gd")
 const R=preload("res://game/rules.gd")
 var failures:=0
@@ -24,12 +25,18 @@ func _initialize():
 	var lethal=Game.new(0,7712,0,0)
 	lethal.full=1000
 	lethal.boss=100
-	lethal._hurt_boss({"team":0,"pow":80,"kind":"verdict","end":Vector2.ZERO})
+	lethal._hurt_boss(verdict(80))
 	check(lethal.boss==0 and lethal.winner==0,"execution threshold")
 	var hit=Game.new(0,7713,0,0)
 	hit.full=1000
 	hit.boss=500
-	hit._hurt_boss({"team":0,"pow":800,"kind":"verdict","end":Vector2.ZERO})
+	hit._hurt_boss(verdict(800))
 	check(hit.boss==420 and hit.winner<0,"fixed eight percent hit")
 	print("V2 VERDICT ",4-failures," checks, ",failures," failures")
 	quit(0 if failures==0 else 1)
+
+func verdict(power:int):
+	var shot=Model.Projectile.new()
+	shot.kind="verdict"
+	shot.pow=power
+	return shot
