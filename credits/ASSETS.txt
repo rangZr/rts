@@ -1,0 +1,42 @@
+最后一潮  /  THE LAST TIDE     ·     Demo 0.5.1
+
+本试玩使用以下作者的游戏美术。素材版权与许可按各自作者条款执行。
+以下署名也可在游戏主菜单“鸣谢”中查看。请勿拆包另发素材或图集。
+
+Pixel Frog  —  Tiny Swords (Free Pack)
+城镇、中立据点、单位、地形、植被、资源、特效和界面图标。使用更新版免费包。
+https://pixelfrog-assets.itch.io/tiny-swords
+https://itch.io/t/7219947/license-and-packaging
+
+Onfe  —  Horse Sprite With Rider Asset Pack
+骑马领主所用的马匹与骑行动画。Horse and rider sprites by Onfe.
+https://onfe.itch.io/horse-sprite-with-rider-asset-pack
+
+Pixel Carvel / Foozle  —  Scallywag Ships
+船体。CC0，详见 Scallywag.txt。
+https://foozlecc.itch.io/scallywag-ships
+
+larchrow  —  16×16 Boss Monsters
+巨兽、触手与潮怪。详见 larchrow.txt。
+https://larchrow.itch.io/larchrow-16x16-boss-monsters
+
+Mira Forge  —  Free Pixel Spell Effects
+法术效果。详见 MiraForge.txt。
+https://miraforge.itch.io/free-pixel-spell-effects
+
+Willosuna  —  Free Pixel Farm Crops
+稻田生长阶段。详见 Willosuna.txt。
+https://willosuna.itch.io/free-pixel-farm-crops
+
+TakWolf  —  Fusion Pixel Font / 缝合像素字体
+SIL Open Font License 1.1，详见 FusionPixel 文件夹。
+https://github.com/TakWolf/fusion-pixel-font
+
+Godot Engine 4.7.2
+MIT License，详见 godot-LICENSE.txt 与 godot-COPYRIGHT.txt。
+https://godotengine.org/license/
+
+本次试玩制作了原创配乐与音效，以及王冠、船帆、栈桥和界面装饰等程序绘图。
+
+种族扩展素材评估记录见 docs/race-assets.md。已优先检查 itch.io 的免费像素素材，因候选包的比例或透视与 Tiny Swords 不一致，本版继续使用统一底图、色板和程序化像素微调。
+

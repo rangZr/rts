@@ -1,0 +1,8 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Generated executables and third-party sprite packs are local to this workspace.
+/build/
+/docs/last-tide/packs/
+/art/*/
