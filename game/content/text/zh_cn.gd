@@ -113,9 +113,6 @@ const PASSIVE="被动·光环"
 const EQUIPMENT="装备"
 const EMPTY="空位"
 const ACTIVE_ABILITIES="主动技能"
-const INSPIRE="Q 鼓舞"
-const SANCTUARY="W 圣盾"
-const ROYAL_COMMAND="E 王者号令"
 const HERO_HINT="点击技能释放 · 悬停查看完整名称"
 
 # minimap

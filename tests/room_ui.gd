@@ -74,7 +74,7 @@ func run():
 	if app.map_id!=0:return fail("land map")
 	if not water:
 		var t=app.world.teams[id]
-		app._choose(app.world.troops.troops_of(t),false,false)
+		app._choose(app.world.combat.troops_of(t),false,false)
 		app._squad("capture",app.world.posts[id].id)
 		app._button("home")
 	elif role=="peer":

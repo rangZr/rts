@@ -35,3 +35,7 @@ static func building_sheet(id: String, team: int, exists: Callable = ResourceLoa
 	var fallback=landmark.fallback_visual_id if landmark!=null else Catalog.get_building_def("house").visual_id
 	if exists.call("res://art/"+prefix+fallback+".png"):return prefix+fallback
 	return "0/"+fallback
+
+static func has_building_sheet(id:String)->bool:
+	var building=Catalog.get_building_def(id)
+	return (building!=null and not building.procedural) or Catalog.get_landmark_def(id)!=null

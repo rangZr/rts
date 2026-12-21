@@ -172,7 +172,7 @@ func run():
 	key(KEY_SPACE)
 	await frames()
 	check(app.focus.distance_to(app.home_view())<1 and app.selection.size()==6,"space retains selection")
-	check(g.command(t,"human_royalty")=="" and t.tech.human_royalty==0 and t.research!=null,"queue human V2 research")
+	check(g.session.order(t.id,"human_royalty",0,0,true).text=="" and t.tech.human_royalty==0 and t.research!=null,"queue human V2 research")
 	for j in 600:g.step()
 	check(t.tech.human_royalty==1,"research completes after its timer")
 	# Age II is normally reached by completing a landmark. Keep this input
@@ -182,13 +182,13 @@ func run():
 	key(KEY_4,false,true)
 	check(app.placement=="bolt","T and Alt+4 place bolt tower")
 	var initial=t.buildings.size()
-	click(at(g.first(t,"hall").p))
+	click(at(g.economy.first(t,"hall").p))
 	check(app.error!="" and t.buildings.size()==initial,"blocked lot")
 	click(at(g.spot(0,Vector2i(6,-2))))
 	check(t.buildings.size()==initial+1 and app.placement=="","place construction site")
 	for j in 300:g.step()
 	await frames()
-	check(g.count(t,"bolt")==1,"workers finished tower")
+	check(g.economy.count(t,"bolt")==1,"workers finished tower")
 	# The design document requires a magic building before researched spells
 	# become available. Build the academy through the same player-facing card
 	# flow used by the demo, then wait for the automatic workers to complete it.
@@ -200,7 +200,7 @@ func run():
 	# Keep this regression deterministic even when camera focus is moved by
 	# the preceding placement animation. The command reaches the same build
 	# validation path used by the UI card.
-	check(g.build(t,"school",Vector2i(4,1))=="","place magic academy site")
+	check(g.construction.build(t,"school",Vector2i(4,1))=="","place magic academy site")
 	app.cancel()
 	for j in 360:g.step()
 	await frames()
@@ -212,8 +212,8 @@ func run():
 	school.hp=school.max
 	school.builder=0
 	t.count["school"]=1
-	check(g.count(t,"school")==1,"workers finished magic academy")
-	var camp=g.first(t,"camp")
+	check(g.economy.count(t,"school")==1,"workers finished magic academy")
+	var camp=g.economy.first(t,"camp")
 	click(at(camp.p-Vector2(0,40)))
 	await frames()
 	check(has_ui_button("human_spearman") and has_ui_button("human_colossus"),"barracks shows faction roster cards")

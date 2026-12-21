@@ -21,3 +21,11 @@ var techs: Array:
 	get: return _row.techs
 var landmarks: Array:
 	get: return _row.landmarks
+var tint: String:
+	get: return _row.tint
+var short_description: String:
+	get: return _row.short_description
+var passive_description: String:
+	get: return _row.passive_description
+var opening_roster: Array:
+	get: return _row.opening_roster

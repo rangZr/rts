@@ -1,6 +1,5 @@
 extends RefCounted
 const Zh=preload("res://game/content/text/zh_cn.gd")
-const Content=preload("res://game/content/catalog.gd")
 const Paint=preload("res://game/presentation/theme/palette.gd")
 
 static func selection(hud):
@@ -50,7 +49,7 @@ static func selection(hud):
 		var def_tags="、".join(o.defense_tags)
 		hud.label(Zh.HERO_STATS%[stats[1],stats[2],stats[4]],Vector2(321,657),16,Paint.PAPER)
 		hud.label(Zh.TAGS%[atk_tags if atk_tags!="" else Zh.BASIC,def_tags if def_tags!="" else Zh.BASIC],Vector2(321,678),13,Paint.R.RACE_TINT[o.race],0,2)
-		var unit_def=Content.get_unit_def(str((o.content_id if o.is_unit else "")))
+		var unit_def=hud.game.unit_info(str((o.content_id if o.is_unit else "")))
 		if unit_def!=null:
 			hud.label(Zh.SUPPLY_AGE%[int(unit_def.supply),int(unit_def.age),str(unit_def.signature)],Vector2(321,698),12,Paint.FOAM,0,2)
 		return
@@ -64,16 +63,11 @@ static func selection(hud):
 		hud.cutbox(rect.grow(-2),Color("243f53"),2)
 		if v.kind=="lord":hud.crown(p+Vector2(21,22),0.95)
 		else:
-			var content_id:=str(v.content_id)
-			if content_id=="":content_id=hud.game.content_id_for(hud.home,str(v.kind))
-			var supplied:String=str(hud.game.unit_art_key(content_id if content_id!="" else str(v.kind)))
-			if supplied!="" and ResourceLoader.exists("res://art/"+supplied+".png"):
-				hud.anim(supplied,p+Vector2(21,19),Vector2(43,43),0,0.39,Vector2(0.5,0.56))
-			else:
-				var definition=Content.get_unit_def(content_id)
-				var model=str(definition.visual_key) if definition!=null else Paint.R.PERSON.get(v.kind,"warrior")
-				hud.anim(str(hud.home.id)+"/"+model+"_idle",p+Vector2(21,19),Vector2(192,192),0,0.39,Vector2(0.5,0.5))
-			var runtime=hud.game.runtime_mechanic_key(content_id,str(v.kind))
+			var portrait=hud.game.portrait(v.race,v.content_id)
+			var lancer=portrait.sheet.get_file().begins_with("lancer_")
+			var size=320 if lancer else 192
+			hud.anim(portrait.sheet,p+Vector2(21,19),Vector2(size,size),0,0.25 if lancer else 0.39,Vector2(0.5,0.56))
+			var runtime=portrait.mechanic
 			if runtime in ["mage","monk"]:hud.gem(p+Vector2(30,10),4,Paint.CYAN)
 			if runtime in ["raider","spear"]:hud.gem(p+Vector2(30,10),4,Paint.DANGER)
 		hud.gauge(Rect2(p.x+3,p.y+35,37,7),float(v.hp)/v.max,Color("78d997"))

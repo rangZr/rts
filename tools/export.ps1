@@ -1,6 +1,10 @@
 # Export from a clean staging folder so editor plugins and raw reference packs stay private.
-param([string]$Godot = "godot", [string]$Template = "", [switch]$Zip)
+param([string]$Template = "", [switch]$Zip)
 $ErrorActionPreference = "Stop"
+$engine = if ($env:GODOT_BIN) { $env:GODOT_BIN } else { 'godot' }
+$command = Get-Command $engine -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (!$command) { throw 'Godot CLI not found. Set GODOT_BIN.' }
+$Godot = $command.Source
 $source = Split-Path -Parent $PSScriptRoot
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("LastTideExport-" + [guid]::NewGuid().ToString("N"))
 $dest = Join-Path $source "build\LastTide"

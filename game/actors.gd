@@ -114,7 +114,7 @@ func _draw():
 		if t.cast!=null:FxRenderer.charging(self,t)
 		if app.screen!="title" and (t.id==game.viewer or game.vision(t.base)) and view.has_point(t.base):
 			if zoom<0.51:BuildingRenderer.pennant(self,t,t.base+Vector2(0,-261 if t.id<2 else -130),zoom)
-			elif t.id!=game.viewer or app.show_names:BuildingRenderer.pennant(self,t,game.first(t,"hall").p-Vector2(0,160),zoom)
+			elif t.id!=game.viewer or app.show_names:BuildingRenderer.pennant(self,t,game.economy.first(t,"hall").p-Vector2(0,160),zoom)
 	if app.placement!="":BuildingRenderer.ghost(self,game.teams[game.viewer])
 	if app.screen!="title" and app.flag_mode:
 		var v=app.mouse_world()

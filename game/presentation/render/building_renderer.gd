@@ -75,7 +75,7 @@ static func landmark(canvas,s:Model.Objective):
 static func pennant(canvas,t:Model.Team,p:Vector2,z:float):
 	var s=clampf(0.96/z,0.7,12.0)
 	var label_txt=Palette.R.LORDS[t.id]
-	if canvas.game.count(canvas.game.teams[canvas.game.viewer],"beacon")>0 or t.id==canvas.game.viewer:
+	if canvas.game.economy.count(canvas.game.teams[canvas.game.viewer],"beacon")>0 or t.id==canvas.game.viewer:
 		label_txt+="  "+str(t.army)+" 兵"
 	canvas.draw_set_transform(p,0,Vector2.ONE*s)
 	var w=104.0 if label_txt.length()>3 else 72.0
@@ -119,7 +119,7 @@ static func flag(canvas,p:Vector2,team:int,s:float):
 static func sheep(canvas,t:Model.Team):
 	for i in 3:
 		var p:Vector2=t.base+Vector2(-202+i*75+sin(canvas.time*0.27+i)*16,274+cos(canvas.time*0.32+i*41)*19)*Vector2(Palette.R.SIDES[t.id],-Palette.R.VERTICAL[t.id])
-		if not canvas.game.walkable(t,canvas.game.cell(t.id,p)):continue
+		if not canvas.game.movement.walkable(t,canvas.game.cell(t.id,p)):continue
 		canvas.anim("world/sheep_grass",p,Vector2(128,128),int(canvas.time*7)+i*3,0.96,Vector2(0.5,0.65),i%2==1)
 
 static func building(canvas,t:Model.Team,b:Model.Building):
@@ -133,7 +133,7 @@ static func building(canvas,t:Model.Team,b:Model.Building):
 		wooden(canvas,Rect2(p-size/2+Vector2(4,4),size-Vector2(8,8)))
 		for d in [-1,1]:
 			canvas.box(p.x+d*(size.x/2-9),p.y-size.y*0.36-26,7,48,Color("79412d"))
-		if Palette.R.MODEL.has(k) or k in Palette.R.ALL_LANDMARK_KEYS:model(canvas,k,id,p,Color(0.9,0.87,0.73,0.12+b.build*0.45))
+		if Visuals.has_building_sheet(k):model(canvas,k,id,p,Color(0.9,0.87,0.73,0.12+b.build*0.45))
 		canvas.icon("build",p-Vector2(0,31+sin(canvas.time*5)*4),44)
 		canvas.gauge(Rect2(p-Vector2(43,75),Vector2(86,10)),b.build,Palette.GOLD)
 		return
@@ -339,7 +339,7 @@ static func grid(canvas,t:Model.Team):
 			if not canvas.game.ground(t.id,tile):continue
 			var p=canvas.game.spot(t.id,tile)
 			if canvas.game.meadow and not canvas.game.vision(p):continue
-			var ok=canvas.game.walkable(t,tile)
+			var ok=canvas.game.movement.walkable(t,tile)
 			var rect=Rect2(p-Vector2(31,31),Vector2(62,62))
 			canvas.draw_rect(rect,Color("0e435626") if ok else Color("5b281242"))
 			if ok:canvas.draw_rect(rect,Color("e7f8d96b"),false,1.5)
@@ -351,21 +351,6 @@ static func grid(canvas,t:Model.Team):
 static func ghost(canvas,t:Model.Team):
 	if canvas.app.ui.blocked(canvas.app.mouse):return
 	var k:String=canvas.app.placement
-	if k=="wall":
-		var tiles=canvas.app.wall_preview_tiles()
-		if tiles.is_empty():return
-		var tint=Color("6effb2") if canvas.app.site_issue=="" else Palette.DANGER
-		for tile in tiles:
-			var p=canvas.game.spot(t.id,tile)
-			var rect=Rect2(p-Vector2(31,31),Vector2(62,62))
-			canvas.draw_rect(rect,Color(tint,0.28))
-			canvas.draw_rect(rect,tint,false,3)
-			canvas.box(p.x-25,p.y-20,50,38,Color("697879b8"))
-			canvas.box(p.x-25,p.y-20,50,5,Color("c7cec1c8"))
-			for x in [p.x-17,p.x+7]:canvas.box(x,p.y-32,10,16,Color("879695d8"))
-		var first=canvas.game.spot(t.id,tiles[0])
-		canvas.label("墙段 %d 格 · %s"%[tiles.size(),Palette.R.cost_text(Palette.R.COST.wall)],first-Vector2(0,55),13,tint,1,1)
-		return
 	var c=canvas.app.build_tile()
 	var sz=Palette.R.area(k)
 	var p=canvas.game.spot(t.id,c,sz)
@@ -374,10 +359,10 @@ static func ghost(canvas,t:Model.Team):
 	var rect=Rect2(p-Vector2(sz*32),Vector2(sz*64))
 	canvas.draw_rect(rect.grow(1),Color(g,0.42))
 	canvas.draw_rect(rect.grow(1),g,false,3)
-	if Palette.R.MODEL.has(k):model(canvas,k,t.id,p,Color(g,0.78))
+	if Visuals.has_building_sheet(k):model(canvas,k,t.id,p,Color(g,0.78))
 	elif k=="farm":field(canvas,p,0.55)
 	else:wooden(canvas,rect.grow(-6))
-	if k=="guard":canvas.rim(p,Vector2.ONE*(335+canvas.game.count(t,"beacon")*90),Color(1,1,1,0.56),3)
+	if k=="guard":canvas.rim(p,Vector2.ONE*(335+canvas.game.economy.count(t,"beacon")*90),Color(1,1,1,0.56),3)
 	if k=="bolt":
 		beacon(canvas,p-Vector2(0,110),canvas.game.viewer)
 		canvas.draw_dashed_line(p-Vector2(0,120),canvas.game.CENTER,Color("b5f7ffb8"),2.4,12.0)

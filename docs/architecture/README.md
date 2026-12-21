@@ -18,3 +18,19 @@ $engine = if ($env:GODOT_BIN) { $env:GODOT_BIN } else { 'godot' }
 ## 迁移顺序
 
 P0 建立基线。P1 先打通人类长枪兵。P2 统一命令。P3 按经济、生产、施工拆分。P4 按战斗、移动、技能、目标、波次、AI 拆分。P5 将状态类型化。P6 以只读模型拆 HUD。P7 分离渲染、地图、网络和音频。P8 清理旧入口。每一步独立验证、提交。本目录保留各阶段的验收记录。
+
+## 当前目录
+
+| 入口 | 模块职责 |
+| --- | --- |
+| [场景装配](../../game/app/README.md) | main.gd 组合场景，app_root 连接节点，game_flow 控制菜单、开局和结算 |
+| [应用](../../game/application/README.md) | 会话步进、路由、结果、只读模型 |
+| [内容](../../game/content/README.md) | definitions、data、text、名册、定义验证与模型解析 |
+| [领域](../../game/domain/README.md) | model、systems、world 三部分都可脱离渲染和输入 |
+| [表现](../../game/presentation/README.md) | screens、hud、theme、widgets、render、world_view |
+| [基础设施](../../game/infrastructure/README.md) | net、audio、storage |
+| tests/ | unit、integration、flows、golden、architecture 与原有顶层场景用例 |
+
+每阶段的文件清单、命令、退出码和失败复测记录保存在同目录 P0 至 P8 报告内。通过 [基线](baseline.md) 和 [兼容登记](migration.md) 核实回滚点与旧协议边界。
+
+双进程测试由 PowerShell 同时管理房主和客户端。当前仅验证本机 TCP 回环。无头环境不截图、不加载音频。需要复验历史时运行 `python tools/verify_golden_history.py`，它在 artifacts 的独立临时目录中读取 Git 原版并比对基准，不写参考文件。

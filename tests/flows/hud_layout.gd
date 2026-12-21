@@ -80,9 +80,9 @@ func inspect_size(size: Vector2i):
 	team.res[0]+=1
 	check(frame.teams[0].res[0]==prior and frame.teams[0].res.is_read_only() and frame.lookup.is_read_only(),"frozen frame")
 	check(frame.teams.is_read_only() and frame.teams[0].people.is_read_only() and frame.teams[0].lord.is_read_only(),"no live entity reference")
-	var camp=g.first(team,"camp")
+	var camp=g.economy.first(team,"camp")
 	team.res=[999,999,999,999]
-	for i in 2:g._make(team,"house",Vector2i(-9+2*i,5),true)
+	for i in 2:g.construction.make(team,"house",Vector2i(-9+2*i,5),true)
 	for i in 8:check(g.session.order(0,"human_spearman").ok,"enqueue "+str(i))
 	await select(camp,false)
 	check(not button("hero1").has_area(),"old abilities removed")
@@ -93,13 +93,13 @@ func inspect_size(size: Vector2i):
 	check(team.train_queue.size()==6,"cancel pending order")
 	app._act(hud.hit(button("cancel_train0").get_center()))
 	check(team.trains.is_empty(),"cancel active order")
-	var farm=g.first(team,"farm")
+	var farm=g.economy.first(team,"farm")
 	await select(farm,false)
 	check(visible(label_box("粮食产出")) and not button("cancel_train0").has_area(),"farm replaces queue")
 	var soldier=team.people.back()
 	await select(soldier,true)
 	check(not label_box("粮食产出").has_area() and visible(label_box("长枪兵")),"unit replaces farm")
-	var landmark=g._make(team,"human_ironworks",Vector2i(4,1),true)
+	var landmark=g.construction.make(team,"human_ironworks",Vector2i(4,1),true)
 	await select(landmark,false)
 	check(visible(label_box("铁砧工坊")) and not label_box("长枪兵").has_area(),"landmark replaces unit")
 	var headings=0

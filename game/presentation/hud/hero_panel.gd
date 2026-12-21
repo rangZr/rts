@@ -1,6 +1,5 @@
 extends RefCounted
 const Zh=preload("res://game/content/text/zh_cn.gd")
-const Content=preload("res://game/content/catalog.gd")
 const Paint=preload("res://game/presentation/theme/palette.gd")
 
 static func hero_panel(hud,o:Dictionary,t:Dictionary):
@@ -32,15 +31,15 @@ static func hero_panel(hud,o:Dictionary,t:Dictionary):
 	for i in 3:
 		var item_text=Zh.EMPTY
 		if i<t.items.size():
-			var definition=Content.get_item_def(str(t.items[i]))
+			var definition=hud.game.equipment(str(t.items[i]))
 			item_text=str(definition.name) if definition!=null else str(t.items[i])
 		hud._btn(Rect2(565+i*88,657,82,32),"lord_item"+str(i),str(i+1)+"  "+item_text.left(6),false,11)
 	hud.box(886,556,2,145,Color("48677c"))
 	hud.label(Zh.ACTIVE_ABILITIES,Vector2(910,574),16,Paint.GOLD,0,2)
-	var skill_names=[Zh.INSPIRE,Zh.SANCTUARY,Zh.ROYAL_COMMAND]
+	var abilities=hud.game.hero_skill_names(t.race)
 	for i in 3:
 		var slot=i+1
 		var cd=float(t.hero_cool.get("hero"+str(slot),0.0))
-		var txt=skill_names[i]+("  %.1f"%cd if cd>0 else "")
+		var txt=abilities[i]+("  %.1f"%cd if cd>0 else "")
 		hud._btn(Rect2(905+i*114,592,106,42),"hero"+str(slot),txt,cd<=0,12)
 	hud.label(Zh.HERO_HINT,Vector2(910,690),11,Paint.MUTED,0,1)

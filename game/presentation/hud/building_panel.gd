@@ -1,26 +1,25 @@
 extends RefCounted
 const Zh=preload("res://game/content/text/zh_cn.gd")
-const Content=preload("res://game/content/catalog.gd")
 const Paint=preload("res://game/presentation/theme/palette.gd")
 
 static func building_info_right(hud):
 	var o=hud.app.selected
 	if o.kind=="wall":return
-	var unit_def=Content.get_unit_def(str((o.content_id if o.is_unit else "")))
+	var unit_def=hud.game.unit_info(str((o.content_id if o.is_unit else "")))
 	var is_unit=unit_def!=null or ((o.is_unit) and o.kind not in ["lord","worker"])
 	var title=hud.game.unit_label(hud.home,str((o.content_id if o.is_unit else o.kind))) if is_unit else Paint.R.NAME.get(o.kind,o.kind)
 	hud.label(title,Vector2(1145,568),16,Paint.GOLD,1)
 	var line1=""
 	var line2=""
 	var line3=""
-	if o.kind in Paint.R.ALL_LANDMARK_KEYS:
-		var definition=Content.get_landmark_def(o.kind)
+	if hud.game.landmark_info(o.kind)!=null:
+		var definition=hud.game.landmark_info(o.kind)
 		line1=Zh.LANDMARK_AGE%int(definition.age) if definition!=null else Zh.LANDMARK
 		line2=str(definition.effect) if definition!=null else ""
 		line3=Zh.CONSTRUCTING if o.build<1.0 else Zh.ACTIVE
 	elif is_unit:
 		var stats=o.stats
-		line1=Content.unit_description(str((o.content_id if o.is_unit else "")))
+		line1=unit_def.description if unit_def!=null else ""
 		if line1=="":line1=Paint.R.TIP.get(o.kind,Zh.UNIT_DESCRIPTION)
 		line2=Zh.UNIT_STATS%[stats[1],stats[2],stats[4]]
 		line3=Zh.SUPPLY%int(unit_def.supply) if unit_def!=null else ""

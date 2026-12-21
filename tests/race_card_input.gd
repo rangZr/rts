@@ -28,9 +28,9 @@ func run():
 		team.age=3
 		team.level=3
 		team.res=[999,999,999,999]
-		game._make(team,"school",Vector2i(4,1),true)
+		game.construction.make(team,"school",Vector2i(4,1),true)
 		for building_kind in ["camp","school"]:
-			var roster:Array=game.roster_for_building(team,building_kind)
+			var roster:Array=game.production.roster_for_building(team,building_kind)
 			check(not roster.is_empty(),"race %d has %s cards"%[race,building_kind])
 			app._act(str(roster[0]))
 			check(app.error=="","race %d %s card click accepted"%[race,building_kind])

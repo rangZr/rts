@@ -67,13 +67,13 @@ func replay(mode: int, seed_value: int, limit: int) -> Array:
 		for slot in 4:
 			var t=g.teams[slot]
 			for y in range(-5,5):
-				var tiles=g._wall_tiles(Vector2i(-2,y),Vector2i(1,y))
-				if g.check_wall(t,tiles)=="":
+				var tiles=g.construction.wall_tiles(Vector2i(-2,y),Vector2i(1,y))
+				if g.construction.check_wall(t,tiles)=="":
 					orders[0].append([slot,"wall~-2~%d~1~%d"%[y,y],0,0])
 					break
 	for i in limit:
 		for order in orders.get(i,[]):
-			var reason=g.apply_order(order[0],order[1],order[2],order[3])
+			var reason=g.session.order(order[0],order[1],order[2],order[3]).text
 			commands.append([i,commands.size(),order,reason==""])
 		g.step()
 		if g.turn in CHECKPOINTS or g.winner>=0 or g.turn==limit:

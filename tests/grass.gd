@@ -20,70 +20,70 @@ func _initialize():
 	check(m.bridges.size()==160,"four bridges")
 	var t=g.teams[0]
 	var site=g.posts[0]
-	var blue=g.troops.troops_of(t)
-	var red=g.troops.troops_of(g.teams[1])
+	var blue=g.combat.troops_of(t)
+	var red=g.combat.troops_of(g.teams[1])
 	# Interest points use real neutral combat entities. They must be targetable,
 	# able to damage a nearby soldier, and clear before occupation begins.
-	var combat=Game.new(0,19)
-	var guarded=combat.posts.filter(func(s):return s.guards_left>0)[0]
-	var guardians=combat.monsters.filter(func(m):return m.guardian and m.post_id==guarded.id)
+	var battle=Game.new(0,19)
+	var guarded=battle.posts.filter(func(s):return s.guards_left>0)[0]
+	var guardians=battle.monsters.filter(func(m):return m.guardian and m.post_id==guarded.id)
 	check(guarded.guards_left>0 and guardians.size()==guarded.guards_left,"interest point spawns guardian entities")
-	var defender=combat.teams[0].people.filter(func(u):return u.kind in R.TROOPS)[0]
+	var defender=battle.teams[0].people.filter(func(u):return u.kind in R.TROOPS)[0]
 	defender.p=guarded.p+Vector2(58,0)
 	defender.cmd="hold"
 	defender.stance=0
 	var defender_hp=defender.hp
-	for i in 40:combat.troops.objectives(combat,R.STEP)
+	for i in 40:battle.objective.objectives(R.STEP)
 	check(defender.hp<defender_hp,"guardian attacks nearby soldier")
 	var guardian_hp=guardians[0].hp
-	combat.troops.hit(combat,guardians[0],20,0)
+	battle.combat.hit(guardians[0],20,0)
 	check(guardians[0].hp<guardian_hp,"soldier damage reaches guardian")
-	for guardian in combat.monsters.duplicate():
-		if guardian.guardian and guardian.post_id==guarded.id:combat.troops.hit(combat,guardian,9999,0)
-	check(guarded.guards_left==0 and guarded.cleanup==5.0 and combat.monsters.filter(func(m):return m.guardian and m.post_id==guarded.id).is_empty(),"guardian camp enters cleanup after clear")
-	for i in 100:combat.troops.objectives(combat,R.STEP)
+	for guardian in battle.monsters.duplicate():
+		if guardian.guardian and guardian.post_id==guarded.id:battle.combat.hit(guardian,9999,0)
+	check(guarded.guards_left==0 and guarded.cleanup==5.0 and battle.monsters.filter(func(m):return m.guardian and m.post_id==guarded.id).is_empty(),"guardian camp enters cleanup after clear")
+	for i in 100:battle.objective.objectives(R.STEP)
 	check(guarded.cleanup<=0.001,"guardian camp cleanup expires")
 	for team in g.teams:
-		var soldiers=g.troops.troops_of(team)
+		var soldiers=g.combat.troops_of(team)
 		for post in g.posts:
-			g.troops.send(g,team,soldiers,"capture",post.p,post)
+			g.movement.send(team,soldiers,"capture",post.p,post)
 			for u in soldiers:
 				var valid=not u.path.is_empty() and u.path[-1].distance_to(post.p)<=V.RADIUS
 				for q in u.path:
 					if not m.paths.open_tile(V.tile(q)):valid=false
 				check(valid,"path from seat %d to %s %d for unit %d"%[team.id,post.kind,post.id,u.id])
-		g.troops.send(g,team,soldiers,"boss",Vector2.ZERO)
+		g.movement.send(team,soldiers,"boss",Vector2.ZERO)
 		for u in soldiers:
 			check(not u.path.is_empty() and u.path[-1].length()<885,"attackable lakeshore")
 	var out=g.cell(0,site.p+Vector2(260,168))
-	check(g.check_site(t,"outpost",out)!="","neutral territory")
-	check(g.apply_order(0,"capture~"+str(t.lord.id),site.id,0)!="","rider cannot capture solo")
-	check(g.apply_order(0,"capture~"+str(red[0].id),site.id,0)!="","enemy cannot be ordered")
+	check(g.construction.check_site(t,"outpost",out)!="","neutral territory")
+	check(g.session.order(0,"capture~"+str(t.lord.id),site.id,0).text!="","rider cannot capture solo")
+	check(g.session.order(0,"capture~"+str(red[0].id),site.id,0).text!="","enemy cannot be ordered")
 	check(not m.fog.visible(site.p) and m.fog.visible(t.base) and not m.fog.visible(g.bases[1]),"fog initial")
 	var unit=blue[0]
 	unit.p=site.p+Vector2(98,0)
-	for i in 80:g.troops.objectives(g,R.STEP)
+	for i in 80:g.objective.objectives(R.STEP)
 	var progress=site.progress
 	check(is_equal_approx(progress,4.0/15.0),"one soldier rate")
 	red[0].p=site.p-Vector2(95,0)
-	for i in 60:g.troops.objectives(g,R.STEP)
+	for i in 60:g.objective.objectives(R.STEP)
 	check(site.contested and site.progress==progress and site.team==-1,"stand-off freezes occupation")
 	red[0].p=g.bases[1]
 	blue[1].p=site.p+Vector2(0,122)
 	blue[2].p=site.p+Vector2(0,-108)
-	for i in 80:g.troops.objectives(g,R.STEP)
+	for i in 80:g.objective.objectives(R.STEP)
 	check(site.team==0,"three soldiers accelerate capture")
 	var prev=t.res.duplicate()
-	for i in 120:g.troops.objectives(g,R.STEP)
+	for i in 120:g.objective.objectives(R.STEP)
 	check(t.res[0]==prev[0]+5 and t.res[2]==prev[2]+3,"mine income")
-	check(g.build(t,"outpost",out)=="","frontline outpost")
+	check(g.construction.build(t,"outpost",out)=="","frontline outpost")
 	var b=t.buildings[-1]
 	var worker=g.lookup.get(b.builder)
 	check(worker!=null and worker.path.size()>4,"real construction route")
-	for i in 6:g._worker(t,worker,R.STEP)
+	for i in 6:g.economy.worker(t,worker,R.STEP)
 	check(b.build==0.0,"no construction from home")
 	for i in 900:
-		g._worker(t,worker,R.STEP)
+		g.economy.worker(t,worker,R.STEP)
 		if b.build>=1:break
 	check(b.build==1 and b.p.distance_to(worker.p)<180,"on-site construction")
 	var scout=g.posts[6]
@@ -96,26 +96,26 @@ func _initialize():
 	check(not m.fog.visible(scout.p+Vector2(960,0)) and m.fog.seen[hist.y*128+hist.x]>0,"seen terrain hides current movement")
 	for v in blue:v.p=t.base
 	red[0].p=site.p-Vector2(95,0)
-	for i in 300:g.troops.objectives(g,R.STEP)
+	for i in 300:g.objective.objectives(R.STEP)
 	check(site.team==1,"recapture")
-	check(g.check_site(t,"guard",g.cell(0,site.p-Vector2(298,168)))!="","territory lost")
+	check(g.construction.check_site(t,"guard",g.cell(0,site.p-Vector2(298,168)))!="","territory lost")
 	var mana=t.mana
 	g.posts[8].team=0
-	for i in 20:g.troops.objectives(g,R.STEP)
+	for i in 20:g.objective.objectives(R.STEP)
 	check(is_equal_approx(t.mana,mana+1.0),"relic income")
 	var men=t.army
 	g.posts[4].team=0
-	for i in 841:g.troops.objectives(g,R.STEP)
+	for i in 841:g.objective.objectives(R.STEP)
 	check(t.army==men+1 and t.people[-1].kind=="raider","camp reinforcement")
 	var fort=g.posts[10]
 	fort.team=0
 	red[0].p=fort.p+Vector2(150,0)
-	g.troops.refresh_buckets(g)
-	g.troops.objectives(g,R.STEP)
+	g.combat.refresh_buckets()
+	g.objective.objectives(R.STEP)
 	check(g.shots.any(func(s):return s.team==0 and s.enemy!=null and s.enemy.id==red[0].id),"fort shoots approaching enemy")
-	g.troops.hit(g,t.lord,t.lord.max,1)
-	check(t.lord.away and not g.troops.can_select(t.lord),"rider wound")
-	for i in 401:g.troops.maintain(g,t,R.STEP)
+	g.combat.hit(t.lord,t.lord.max,1)
+	check(t.lord.away and not g.combat.can_select(t.lord),"rider wound")
+	for i in 401:g.combat.maintain(t,R.STEP)
 	check(not t.lord.away and t.lord.p.distance_to(t.base)<160,"rider returns")
 	print("GRASS ",done," checks, ",failures," failures")
 	quit(0 if failures==0 else 1)

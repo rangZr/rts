@@ -1,7 +1,7 @@
 extends SceneTree
 const Game=preload("res://game/match.gd")
 const R=preload("res://game/rules.gd")
-const Content=preload("res://game/content_registry.gd")
+const Content=preload("res://game/content/catalog.gd")
 var failures=0
 var checks=0
 func check(ok:bool,msg:String):
@@ -21,7 +21,7 @@ func _initialize():
 		check(race_def.roster.size()==roster_size,"defined roster size "+str(race))
 		check(race_def.roster.map(func(id):return Content.get_unit_def(id)).filter(func(def):return def!=null).size()==roster_size,"unique unit definitions "+str(race))
 		check(t.people.any(func(u):return u.kind=="sword" and u.attack_tags.size()>0),"unit tags "+str(race))
-		check(g.can(t,"market")!="需要领主大厅 2 级" or t.level==1,"tier gate "+str(race))
+		check(g.economy.can(t,"market")!="需要领主大厅 2 级" or t.level==1,"tier gate "+str(race))
 		for n in 240:g.step()
 		if race in [0,2]:check(t.villagers==7,"automatic worker queue "+str(race))
 		elif race==3:check(t.villagers==6,"undead keeps human farmer placeholders "+str(race))

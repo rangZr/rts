@@ -5,10 +5,9 @@ extends RefCounted
 const Catalog=preload("catalog.gd")
 
 static func resolve(race: int, key: String) -> String:
-	for id in Catalog.RACES[race].roster:
-		var def=Catalog.get_unit_def(id)
-		if def.mechanic==key: return id
-	return ""
+	if not Catalog.LegacyTraining.TERMS.has(key):return ""
+	var unit=Catalog.unit_for(race,key)
+	return unit.id if unit!=null else ""
 
 static func display_id(race: int, key: String) -> String:
 	for id in Catalog.RACES[race].roster+Catalog.RACES[race].landmarks:

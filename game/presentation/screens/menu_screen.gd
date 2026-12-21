@@ -1,6 +1,5 @@
 extends RefCounted
 const Zh=preload("res://game/content/text/zh_cn.gd")
-const Content=preload("res://game/content/catalog.gd")
 const Paint=preload("res://game/presentation/theme/palette.gd")
 
 static func title(hud):
@@ -84,11 +83,7 @@ static func race_feature_panel(hud):
 	var status_text=Paint.R.RACE_PASSIVE[race] if race==0 else Zh.CLASSIC_ROSTER
 	hud.label(status_text,Vector2(715,273),14,Paint.PAPER,0,2)
 	hud.label(Zh.SIGNATURE_UNITS,Vector2(610,304),16,Paint.GOLD,0,2)
-	var race_def=Content.RACES[race]
-	var names=[]
-	for unit_id in race_def.roster:
-		var unit_def=Content.get_unit_def(unit_id)
-		names.append(str(unit_def.name) if unit_def!=null else str(unit_id))
+	var names=hud.game.roster_names(race)
 	for j in names.size():
 		var col=j%4
 		var row=int(j/4)

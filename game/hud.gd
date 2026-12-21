@@ -13,7 +13,6 @@ const UnitPanel=preload("res://game/presentation/hud/unit_panel.gd")
 const HeroPanel=preload("res://game/presentation/hud/hero_panel.gd")
 const HudButton=preload("res://game/presentation/widgets/button.gd")
 const ReadModel=preload("res://game/application/battle_read_model.gd")
-const Content=preload("res://game/content/catalog.gd")
 const AVATAR=["ui/av1","ui/av2","ui/av3","ui/av4"]
 var buttons=[]
 var opaque=[]

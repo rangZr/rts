@@ -59,7 +59,7 @@ static func person(canvas,t:Model.Team,u:Model.Unit):
 static func unit_sprite_key(t:Model.Team,u:Model.Unit,source:String)->String:
 	if u.kind=="worker":return Visuals.worker_sheet(t.race,t.id,source)
 	var supplied=Visuals.unit_sheet(u.content_id)
-	if t.race!=0:return supplied
+	if t.race!=0 or supplied!=Visuals.Catalog.get_unit_def(u.content_id).visual_id:return supplied
 	var team_sheet=str(t.id)+"/"+source
 	if ResourceLoader.exists("res://art/"+team_sheet+".png"):return team_sheet
 	return supplied

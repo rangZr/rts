@@ -28,7 +28,7 @@ func _initialize():
 		t.res=[0,0,0,0]
 		check(g.session.order(0,id).code==&"insufficient_resources","unpaid "+id)
 		t.res=[999,999,999,999]
-		for j in 4:g._make(t,"house",Vector2i(-9+j*2,5),true)
+		for j in 4:g.construction.make(t,"house",Vector2i(-9+j*2,5),true)
 		var funds=t.res.duplicate()
 		for j in 8:check(g.session.order(0,id).ok,"queue %d "%j+id)
 		check(g.session.order(0,id).code==&"queue_full","limit "+id)

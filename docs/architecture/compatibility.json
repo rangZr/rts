@@ -1,0 +1,100 @@
+[
+  {
+    "id": "tide4",
+    "pattern": "TIDE4|legacy_aliases\\.gd|legacy_training\\.gd|quote_key|LegacyTraining",
+    "files": [
+      "game/app/battle_interaction.gd",
+      "game/application/command_router.gd",
+      "game/content/catalog.gd",
+      "game/content/legacy_aliases.gd",
+      "game/content/legacy_training.gd",
+      "game/domain/systems/orders_system.gd",
+      "game/domain/systems/setup_system.gd",
+      "game/infrastructure/net/protocol.gd"
+    ],
+    "reason": "房主沿用 TIDE4 行协议。旧短键在路由边界解析为正式单位 ID，订单保留旧价格、供给和四秒工期。",
+    "remove_when": "协议升级、所有存档与回放转换且同路径测试通过后移除短键报价。"
+  },
+  {
+    "id": "research",
+    "pattern": "legacy_arcana",
+    "files": [
+      "game/domain/systems/setup_system.gd"
+    ],
+    "reason": "旧校验和保留原科技字典字段位置，legacy_arcana 固定为 0 且不再是可研究内容。",
+    "remove_when": "协议与回放快照同时更换版本并验证旧版本转换后移除。"
+  },
+  {
+    "id": "map",
+    "pattern": "\\bmeadow\\b",
+    "files": [
+      "game/actors.gd",
+      "game/app/battle_interaction.gd",
+      "game/app/camera_controller.gd",
+      "game/app/game_flow.gd",
+      "game/app/hud_inputs.gd",
+      "game/app/input_controller.gd",
+      "game/app/menu_controller.gd",
+      "game/app/selection_controller.gd",
+      "game/application/battle_read_model.gd",
+      "game/archipelago.gd",
+      "game/domain/model/match_state.gd",
+      "game/domain/systems/ai_system.gd",
+      "game/domain/systems/combat_system.gd",
+      "game/domain/systems/construction_system.gd",
+      "game/domain/systems/economy_system.gd",
+      "game/domain/systems/movement_system.gd",
+      "game/domain/systems/setup_system.gd",
+      "game/domain/systems/turn_cycle_system.gd",
+      "game/meadow.gd",
+      "game/presentation/hud/card_panel.gd",
+      "game/presentation/hud/minimap.gd",
+      "game/presentation/hud/status_panel.gd",
+      "game/presentation/render/building_renderer.gd",
+      "game/tide.gd"
+    ],
+    "reason": "唯一开放的地图是陆地，TIDE4 仍带地图字段，模拟保留旧地图几何路径和编辑器预览契约。",
+    "remove_when": "同步移除协议地图位并通过历史地图与固定种子回放的独立清理任务后删除。"
+  },
+  {
+    "id": "wall",
+    "pattern": "\"(?:wall|gate|gate_auto|gate_toggle)\"",
+    "files": [
+      "game/app/battle_interaction.gd",
+      "game/application/command_router.gd",
+      "game/content/data/buildings/base.gd",
+      "game/domain/systems/construction_system.gd",
+      "game/domain/systems/movement_system.gd",
+      "game/domain/systems/orders_system.gd",
+      "game/presentation/hud/building_panel.gd",
+      "game/presentation/hud/card_panel.gd",
+      "game/presentation/hud/command_panel.gd",
+      "game/presentation/hud/unit_panel.gd",
+      "game/presentation/render/building_renderer.gd"
+    ],
+    "reason": "原界面已经停用城墙和城门。历史指令与现存实体仍有通行、阻挡、开关门和绘制语义。",
+    "remove_when": "停止支持相关录制与命令，并用城墙和寻路专项核对迁移结果后删除。"
+  },
+  {
+    "id": "recruit",
+    "pattern": "\\b(?:wanderers?|recruit)\\b",
+    "files": [
+      "game/actors.gd",
+      "game/app/battle_interaction.gd",
+      "game/app/selection_controller.gd",
+      "game/application/battle_read_model.gd",
+      "game/application/command_router.gd",
+      "game/content/text/world_zh.gd",
+      "game/domain/model/team_state.gd",
+      "game/domain/systems/combat_system.gd",
+      "game/domain/systems/economy_system.gd",
+      "game/domain/systems/movement_system.gd",
+      "game/domain/systems/orders_system.gd",
+      "game/domain/systems/setup_system.gd",
+      "game/domain/systems/turn_cycle_system.gd",
+      "game/presentation/render/unit_renderer.gd"
+    ],
+    "reason": "自然生成和招募已停用。保留旧指令的明确拒绝、实体状态与历史选择处理。",
+    "remove_when": "旧协议停止发送 recruit 且存档中不再有流民后清理。"
+  }
+]

@@ -58,13 +58,13 @@ func run():
 		var team=g.teams[a.slot]
 		if g.meadow:
 			var squad=PackedStringArray(["capture"])
-			for u in g.troops.troops_of(team):squad.append(str(u.id))
+			for u in g.combat.troops_of(team):squad.append(str(u.id))
 			a.issue("~".join(squad),g.posts[a.slot].id,0)
 		var c=R.adapt(a.slot,Vector2i(6,-2))
 		a.issue("bolt",c.x,c.y)
 		# Wanderer recruitment was removed.  Verify the public command is rejected
 		# while the land-only session continues.
-		check(g.command(team,"recruit")!="","recruit command rejected")
+		check(g.session.order(team.id,"recruit",0,0,true).text!="","recruit command rejected")
 	# Exercise different player actions, one client dropping and an AI takeover.
 	for n in 5800:
 		if n==100:

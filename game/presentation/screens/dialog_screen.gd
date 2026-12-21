@@ -32,7 +32,7 @@ static func dialog(hud):
 			var rows=[
 				["mute",Zh.SOUND,hud.app.audio.on],["music",Zh.MUSIC,hud.app.audio.music_on],
 				["guidance",Zh.HINTS,hud.app.show_info],["edge",Zh.EDGE_SCROLL,hud.app.edge_scroll],
-				["hints",Zh.TOOLTIPS,hud.app.tooltips],["fullscreen",Zh.FULL_SCREEN,DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN]
+				["hints",Zh.TOOLTIPS,hud.app.tooltips],["fullscreen",Zh.FULL_SCREEN,hud.app.fullscreen]
 			]
 			for i in rows.size():
 				var y=top+96+i*48

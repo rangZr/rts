@@ -1,7 +1,8 @@
 extends SceneTree
+const Visuals=preload("res://game/content/visuals.gd")
 
 const Game=preload("res://game/match.gd")
-const Content=preload("res://game/content_registry.gd")
+const Content=preload("res://game/content/catalog.gd")
 
 var failures:=0
 var checks:=0
@@ -14,9 +15,10 @@ func check(ok:bool,msg:String):
 
 func _initialize():
 	var g=Game.new(0,9731,0,0)
-	for definition in Content.LEGACY_UNITS:
+	for definition in Content.groups.units:
+		if definition.race<=0 or not definition.playable:continue
 		var id:=str(definition.id)
-		var key:=g.unit_art_key(id)
+		var key:=Visuals.unit_sheet(id)
 		var expected_fallback:=id in ["legacy_undead_raider","legacy_elf_deer"]
 		check(key.begins_with("generated_units/") or (expected_fallback and key=="0/lancer_run"),"art mapping "+id)
 		check(ResourceLoader.exists("res://art/"+key+".png"),"asset exists "+id)

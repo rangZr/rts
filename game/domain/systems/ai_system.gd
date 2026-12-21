@@ -46,19 +46,18 @@ func decide(t:Model.Team,dt:float):
 		var type="bow" if idx==2 else ("raider" if idx==1 else "mage")
 		if not order.call(t.id,type).ok:order.call(t.id,"sword")
 	if state.elapsed>48 and state.phase<3:
+		var race=Content.RACES[t.race]
+		var era=t.age if t.race==0 else t.level
+		if era<3 and t.landmark_build==null:
+			order.call(t.id,race.landmarks[(era-1)*2+idx%2])
 		if t.race==0:
-			if t.age<2 and t.landmark_build==null:order.call(t.id,"human_ironworks" if idx%2==0 else "human_knight_order")
-			elif t.age<3 and t.landmark_build==null:order.call(t.id,"human_royal_court" if idx%2==0 else "human_cathedral")
-			var human_branch=["human_engineering","human_military_discipline","human_royalty"][idx%3]
-			if t.tech.get(human_branch,0)<3:order.call(t.id,human_branch)
+			var human_branch=race.techs[idx%3]
+			if t.tech[human_branch]<Content.get_tech_def(human_branch).levels:order.call(t.id,human_branch)
 		else:
-			var race_landmarks:Array=R.RACE_LANDMARK_KEYS[t.race]
-			if t.level<2 and t.landmark_build==null:order.call(t.id,race_landmarks[idx%2])
-			elif t.level<3 and t.landmark_build==null:order.call(t.id,race_landmarks[2+idx%2])
-			var branch=["wealth","navy","wealth","arcana"][idx]
-			if t.tech[branch]<3:order.call(t.id,branch)
+			var branch=race.techs[[0,1,0,2][idx]]
+			if t.tech[branch]<Content.get_tech_def(branch).levels:order.call(t.id,branch)
 			elif t.level<3:order.call(t.id,"crown")
-			elif t.tech.arcana<3:order.call(t.id,"arcana")
+			elif t.tech.arcana<Content.get_tech_def("arcana").levels:order.call(t.id,"arcana")
 	if t.cast==null:
 		var confidence=0.7 if state.phase==3 else 0.48
 		if state.mode==2 and state.elapsed<2+t.id:return

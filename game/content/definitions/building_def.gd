@@ -23,3 +23,7 @@ var visual_id: String:
 	get: return _row.visual_id
 var cost: Array:
 	get: return _row.cost
+var deck_order: Array:
+	get: return _row.deck_order
+var procedural: bool:
+	get: return _row.procedural

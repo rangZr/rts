@@ -266,7 +266,7 @@ func send(t:Model.Team,list:Array,order:String,pos:Vector2,target=null):
 	var rows=ceili(float(list.size())/columns)
 	var taken={}
 	var slowest=300.0
-	for u in list:slowest=minf(slowest,Content.groups.heroes[u.race].stats[4] if u.kind=="lord" else g.combat.unit_stats(u)[4])
+	for u in list:slowest=minf(slowest,Content.hero_for(u.race).stats[4] if u.kind=="lord" else g.combat.unit_stats(u)[4])
 	for i in list.size():
 		var u=list[i]
 		if order=="follow" and target.id==u.id:continue
@@ -331,7 +331,7 @@ func move(t:Model.Team,u:Model.Unit,dt:float):
 	var g=_owner.get_ref()
 	if u.hold>0:return
 	var is_lord=u.kind=="lord"
-	var stats=Content.groups.heroes[u.race].stats if is_lord else g.combat.unit_stats(u)
+	var stats=Content.hero_for(u.race).stats if is_lord else g.combat.unit_stats(u)
 	var speed=stats[4]*1.12*u.speed_scale
 	u.scan-=dt
 	u.dust-=dt

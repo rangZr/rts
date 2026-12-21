@@ -38,10 +38,8 @@ func age_corpses(t:Model.Team,dt:float):
 		if corpse.age>=corpse.life:t.corpses.erase(corpse)
 
 func unit_stats(u:Model.Unit)->Array:
-	if u.kind=="lord":return Content.groups.heroes[u.race].stats
-	var definition=Content.get_unit_def(str(u.content_id))
-	if definition!=null:return definition.combat_stats()
-	return R.SOLDIER.get(str(u.kind),R.SOLDIER["sword"]).duplicate()
+	if u.kind=="lord":return Content.hero_for(u.race).stats
+	return Content.get_unit_def("worker" if u.kind=="worker" else u.content_id).combat_stats()
 
 func missile(i:int,k:String,origin:Vector2,hit:Vector2,dmg:int,duration:float,enemy=null):
 	var state=_owner.get_ref()
@@ -94,7 +92,8 @@ func hurt_boss(s:Model.Projectile):
 	if s.kind=="verdict":
 		# The final spell has a deterministic execution line and a fixed
 		# percentage hit outside that line.
-		dmg=state.boss if state.boss*100<=state.full*12 else mini(state.boss,roundi(state.full*0.08))
+		var ability=Content.get_ability_def(s.kind)
+		dmg=state.boss if state.boss*100<=state.full*ability.execute_percent else mini(state.boss,roundi(state.full*ability.damage_fraction))
 	state.boss-=dmg
 	t.score+=dmg
 	t.best=maxi(t.best,dmg)
@@ -256,7 +255,7 @@ func init_unit(u:Model.Unit):
 	u.dust=0.0
 	u.gate=0.0
 	if u.kind=="lord":
-		u.max=Content.groups.heroes[u.race].stats[0]
+		u.max=Content.hero_for(u.race).stats[0]
 		u.hp=u.max
 
 func troops_of(t:Model.Team,with_lord:=false)->Array:
@@ -363,7 +362,7 @@ func strike(t,u,v,stats):
 		g.movement.pose(u,"idle")
 		return
 	var lord=t.lord
-	var aura_radius=190.0+(30.0 if "royal_banner" in t.items else 0.0)
+	var aura_radius=190.0+Content.equipment_value(t.items,"aura_radius",0.0)
 	var aura=1.25 if u.kind!="lord" and not lord.away and u.p.distance_to(lord.p)<aura_radius else 1.0
 	var hero_bonus=1.0
 	if t.hero_boost>0.0 and u.kind!="lord":hero_bonus=1.22
@@ -374,9 +373,8 @@ func strike(t,u,v,stats):
 		if (v is Model.Building):defenses=["建筑"]
 		elif (v is Model.Monster):defenses=["巨兽"] if v.kind in ["kraken","tentacle"] else ["轻型"]
 		for defense in defenses:counter_bonus+=int(definition.counter_damage.get(defense,0))
-	var tag_mult=1.0 if definition!=null else _tag_multiplier(u,v)
 	var military_bonus:float=1.0+float(t.tech.navy)*0.2 if t.race!=0 else 1.0
-	var damage=roundi((stats[1]+counter_bonus)*u.damage_scale*aura*hero_bonus*military_bonus*tag_mult)
+	var damage=roundi((stats[1]+counter_bonus)*u.damage_scale*aura*hero_bonus*military_bonus)
 	u.cool=stats[3]
 	u.hold=0.43
 	g.movement.pose(u,"attack")
@@ -402,18 +400,6 @@ func strike(t,u,v,stats):
 				other.hp=mini(other.max,other.hp+13)
 				g.emit("heal",other.p,0.55)
 				break
-
-func _tag_multiplier(u:Model.Unit,v):
-	if v==null:return 1.0
-	var defense=v.defense_tags if v is Model.Unit else []
-	if (v is Model.Building):
-		defense=["建筑"]
-	elif (v is Model.Monster):
-		defense=["巨兽"] if v.kind in ["kraken","tentacle"] else ["轻型"]
-	for attack in u.attack_tags:
-		for target in defense:
-			if attack=="反"+target:return 1.35
-	return 1.0
 
 func maintain(t:Model.Team,dt:float):
 	var g=_owner.get_ref()

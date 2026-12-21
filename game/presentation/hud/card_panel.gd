@@ -1,11 +1,10 @@
 extends RefCounted
 const Zh=preload("res://game/content/text/zh_cn.gd")
-const Content=preload("res://game/content/catalog.gd")
 const Paint=preload("res://game/presentation/theme/palette.gd")
 
 static func artwork(hud,k:String,p:Vector2,tint:Color):
-	if k in Paint.R.MODEL:
-		var key=str(hud.game.viewer)+"/"+Paint.R.MODEL[k]
+	var key=hud.game.building_sheet(k)
+	if not key.is_empty():
 		var img=hud.tex(key)
 		var mag=48.0/maxf(img.get_width()*0.78,img.get_height()*0.8)
 		hud.picture(key,p-Vector2(0,3),mag,tint)
@@ -15,24 +14,13 @@ static func artwork(hud,k:String,p:Vector2,tint:Color):
 		elif k=="beacon":hud.gem(p-Vector2(0,15),5,Paint.GOLD)
 		elif k in ["wood","market","mine","mill"]:
 			hud.icon({"wood":"wood","market":"gold","mine":"ore","mill":"food"}[k],p+Vector2(12,7),23,tint)
-	elif k in Paint.R.TROOPS or Content.get_unit_def(k)!=null:
-		var resolved_key:=str(k)
-		var definition=Content.get_unit_def(resolved_key)
-		if definition==null:
-			resolved_key=hud.game.content_id_for(hud.home,resolved_key)
-			definition=Content.get_unit_def(resolved_key)
-		var runtime=hud.game.runtime_mechanic_key(resolved_key,str(k))
-		var supplied:String=str(hud.game.unit_art_key(resolved_key))
-		if supplied!="" and ResourceLoader.exists("res://art/"+supplied+".png"):
-			hud.anim(supplied,p,Vector2(192,192),0,0.52,Vector2(0.5,0.56),false,tint)
-			if runtime in ["mage"] or (definition!=null and definition.role=="caster"):hud.gem(p+Vector2(14,-9),6,Color("e3a8ff"))
-			if runtime=="raider" or (definition!=null and definition.role=="cavalry"):hud.gem(p+Vector2(13,-13),6,Paint.DANGER)
-			return
-		var model=str(definition.visual_key) if definition!=null else Paint.R.PERSON[runtime]
-		var size=320 if runtime=="spear" else 192
-		hud.anim(str(hud.game.viewer)+"/"+model+"_idle",p,Vector2(size,size),0,0.34 if runtime=="spear" else 0.52,Vector2(0.5,0.43 if runtime=="spear" else 0.5),false,tint)
-		if runtime in ["mage"] or (definition!=null and definition.role=="caster"):hud.gem(p+Vector2(14,-9),6,Color("e3a8ff"))
-		if runtime=="raider" or (definition!=null and definition.role=="cavalry"):hud.gem(p+Vector2(13,-13),6,Paint.DANGER)
+	elif k in Paint.R.TROOPS or hud.game.unit_info(k)!=null:
+		var portrait=hud.game.portrait(hud.home.race,k)
+		var lancer=portrait.sheet.get_file().begins_with("lancer_")
+		var size=320 if lancer else 192
+		hud.anim(portrait.sheet,p,Vector2(size,size),0,0.34 if lancer else 0.52,Vector2(0.5,0.56),false,tint)
+		if portrait.mechanic=="mage" or portrait.role=="caster":hud.gem(p+Vector2(14,-9),6,Color("e3a8ff"))
+		if portrait.mechanic=="raider" or portrait.role=="cavalry":hud.gem(p+Vector2(13,-13),6,Paint.DANGER)
 	elif k in ["meteor","thunder","arcana"]:
 		var which={"meteor":"fireball","thunder":"lightning_strike","arcana":"rune_ring"}[k]
 		hud.anim("magic/"+which,p,Vector2(64,64),4,0.80 if k=="thunder" else 1.0,Vector2(0.5,0.5),false,tint)
@@ -89,7 +77,7 @@ static func card(hud,k:String,r:Rect2,key:String,action:bool,title:String=""):
 		hud.box(r.position.x+2,r.end.y-h-2,r.size.x-4,h,Color("081a2aa0"))
 		hud.label("%.1f"%cd,mid-Vector2(0,4),18,Paint.FOAM,1,3)
 	var price=hud.game.price(hud.home,k)
-	var text=title if title!="" else (hud.game.unit_label(hud.home,k) if k in Paint.R.TROOPS or Content.get_unit_def(k)!=null else Paint.R.NAME.get(k,k))
+	var text=title if title!="" else (hud.game.unit_label(hud.home,k) if k in Paint.R.TROOPS or hud.game.unit_info(k)!=null else Paint.R.NAME.get(k,k))
 	if k in Paint.R.SKILLS:text+=str(hud.home.tech[k])
 	hud.label(text,Vector2(mid.x,r.end.y-(13 if compact else 17)),13 if compact else 15,Paint.GOLD if selected or hot else (Paint.PAPER if enabled else Paint.MUTED),1,1)
 	var pos=r.position
@@ -135,12 +123,12 @@ static func tooltip(hud):
 	elif k.begins_with("lord_item"):
 		var slot=int(k.right(1))
 		title=Zh.ITEM_SLOT%(slot+1)
-		var item_def=Content.get_item_def(str(hud.home.items[slot])) if slot<hud.home.items.size() else null
+		var item_def=hud.game.equipment(str(hud.home.items[slot])) if slot<hud.home.items.size() else null
 		detail=Zh.EMPTY_ITEM if item_def==null else str(item_def.effect)
 	elif k.begins_with("cancel_train"):
 		title=Zh.CANCEL
 		detail=Zh.CANCEL_HINT
-	elif Content.get_unit_def(k)!=null:
+	elif hud.game.unit_info(k)!=null:
 		var card=hud.game.production_card(hud.home.id,k)
 		title=card.name
 		detail=card.description

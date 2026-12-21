@@ -13,3 +13,9 @@ var name: String:
 	get: return _row.name
 var effect: String:
 	get: return _row.effect
+var sort_order: int:
+	get: return _row.sort_order
+var stat: String:
+	get: return _row.stat
+var value: float:
+	get: return _row.value

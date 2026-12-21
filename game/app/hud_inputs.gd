@@ -1,4 +1,5 @@
 extends RefCounted
+const Screen=preload("res://game/app/screen_state.gd")
 ## Copy window state and identifiers. Never pass a scene, entity, or command callback.
 static func capture(app) -> Dictionary:
 	var ui={
@@ -37,8 +38,9 @@ static func capture(app) -> Dictionary:
 		"tooltips":app.tooltips,
 		"zoom_goal":app.zoom_goal
 	}
-	if app.screen=="battle" and app.world.meadow:
+	if app.screen==Screen.BATTLE and app.world.meadow:
 		ui.map_image=app.get_node("Archipelago/Meadow").textures.map_texture()
+	ui.fullscreen=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
 	ui.audio={"on":app.audio.on,"music_on":app.audio.music_on}
 	var room=app.lan
 	ui.lan={"host":room.host,"ip":room.ip,"map_id":room.map_id,"mask":room.mask,
@@ -48,8 +50,9 @@ static func capture(app) -> Dictionary:
 	ui.card_labels=[]
 	if app.placement=="bolt":ui.build_tile=app.build_tile()
 	if app.command_expanded:
-		for i in app.card_count(app.current_tab):
-			var id=app.card(app.current_tab,i)
+		var visible=app.deck.cards(app.current_tab)
+		for i in visible.size():
+			var id=visible[i]
 			ui.cards.append(id)
-			ui.card_labels.append(app.card_label(app.current_tab,i,id))
+			ui.card_labels.append(app.deck.card_label(app.current_tab,i,id))
 	return ui

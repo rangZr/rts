@@ -20,7 +20,7 @@ func _initialize():
 	check(not Content.validate(groups).is_empty(),"duplicate definition")
 	check(Content.roster(0,"camp")[0]=="human_spearman","ordered camp roster")
 	var unit=Content.get_unit_def("human_spearman")
-	check(unit==Content.HUMAN_UNITS[0] and unit.cost.is_read_only(),"single immutable unit data")
+	check(unit==Content.get_unit_def(Content.roster(0)[0]) and unit.cost.is_read_only(),"single immutable unit data")
 	var fallback=JSON.parse_string(FileAccess.get_file_as_string("res://artifacts/fallback-assets.json"))
 	for u in Content.groups.units:
 		var sheet=Visuals.unit_sheet(u.id)

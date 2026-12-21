@@ -63,11 +63,12 @@
 | --- | --- |
 | Archipelago/Tide、Meadow、FogOfWar | 陆地水面、草原地形与战争迷雾 |
 | Archipelago/Layers、StrategyCamera、Interface/HUD、Audio | 单位和效果分层、镜头、交互界面和声音 |
-| game/valley.gd、game/meadow.gd | 64 像素格坐标、地形与据点布局、可通行区、视野和地表绘制 |
-| game/tactics.gd | 队形、战斗、据点收益、AI 进军和反击 |
-| game/main.gd、game/hud.gd | 陆地地图的选择、输入和战场界面 |
-| game/rules.gd、game/match.gd | 资源、兵种、建筑、科技，20 Hz 固定步长推演和尾刀判定 |
-| game/room.gd | 局域网房间、地图与指令同步，地图字段固定为 0 |
+| game/main.gd、game/app/ | 场景装配、菜单、输入、选中、摄像机与房间界面 |
+| game/application/ | 会话、命令校验、错误码、固定步进与界面快照 |
+| game/content/ | 八类定义、名册、内容校验和模型映射 |
+| game/domain/model/、systems/、world/ | 类型化对局状态、经济与战斗规则、地形、寻路和视野 |
+| game/hud.gd、game/presentation/ | 只读面板、角色和特效渲染、地图纹理 |
+| game/infrastructure/ | TIDE4、TCP、音频与用户设置 |
 
 人类单位的动画图集见 [art/human](art/human)。其中包含 warrior、archer、lancer、monk 和 pawn 的移动、完整攻击和八帧死亡条带；`art/0` 到 `art/3` 也各有对应队伍色的 `*_death.png`、`*_move.png` 和合并攻击图集。单帧尺寸和帧率记录在 [art/human/manifest.json](art/human/manifest.json)。
 
@@ -81,37 +82,19 @@
 
 ## 验证与导出
 
-在根目录用本机 Godot 控制台程序执行下列命令。当前机器的 Godot 4.7.2 可执行文件位于 `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe`。建议使用完整路径运行测试，或使用项目内的测试脚本自动发现它。
+在根目录执行以下命令。Godot 只通过 GODOT_BIN 或当前 PATH 中的 godot 查找。Godot 首次打开项目时需完成图集导入。
 
-```powershell
-$godot = 'D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe'
-& $godot --headless --path . --script tests/v2_data.gd
-& $godot --headless --path . --script tests/v2_economy.gd
-& $godot --headless --path . --script tests/v2_human.gd
-& $godot --headless --path . --script tests/v2_verdict.gd
-& $godot --headless --path . --script tests/unit_art_assets.gd
-# 也可以让项目脚本自动寻找本机 Godot
-& .\\tools\\run-godot-test.ps1 -Test tests/v2_data.gd
-```
+~~~powershell
+powershell -ExecutionPolicy Bypass -File tools/run_godot_test.ps1 -Script tests/simulation.gd
+powershell -ExecutionPolicy Bypass -File tools/run_all_tests.ps1
+python tools/check_architecture.py
+python tools/check_content.py
+$engine = if ($env:GODOT_BIN) { $env:GODOT_BIN } else { 'godot' }
+& $engine --headless --path . --script tools/benchmark.gd
+~~~
 
-```powershell
-& $godot --headless --path . --script tests/grass.gd
-& $godot --headless --path . --script tests/walls.gd
-& $godot --headless --path . --script tests/simulation.gd
-& $godot --headless --path . --script tests/lan.gd
-& $godot --headless --path . --script tests/acceptance_requirements.gd
-& $godot --headless --path . --script tests/menu_flow.gd
-& $godot --path . --audio-driver Dummy --fixed-fps 30 --script tests/inputs.gd
-```
+[架构与运行手册](docs/architecture/README.md) 列出目录职责、检查项、基线与每阶段报告。[当前状态](docs/v2-phase1-status.md) 说明运行范围。[素材替代清单](artifacts/fallback-assets.json) 记录缺少的图集与实际替代资源。
 
-联机测试使用本机回环。也可以先后启动两个图形进程运行 tests/room_ui.gd，末尾分别加上 `-- host` 和 `-- peer`。两端应显示相同的结算摘要。跨设备和跨系统联机尚未实测。
+房间测试会启动两个无头进程，在本机回环核验结算指纹。支持大厅断线重入。开局后停止监听，断开的席位由 AI 接管。跨设备和跨系统联机尚未实测。
 
-[tools/export.ps1](tools/export.ps1) 的 -Godot 接收控制台路径，-Template 可指定同版本 Windows x86_64 release 模板。-Zip 会将独立程序、说明和署名压缩到 build/LastTide-Windows.zip。脚本在临时目录导出，编辑器插件和素材原包不随游戏分发。请保留许可和署名。
-
-
-
-
-
-
-
-
+[导出脚本](tools/export.ps1) 使用相同的 Godot 查找顺序。可用 -Template 指定 Windows x86_64 release 模板，-Zip 生成带说明和署名的归档。编辑器插件与素材原包不随游戏分发。请保留许可和署名。

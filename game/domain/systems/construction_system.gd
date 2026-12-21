@@ -122,7 +122,7 @@ func check_wall(t:Model.Team,tiles:Array)->String:
 			if s.team==t.id and at.distance_to(s.p)<536:allowed=true
 		if not allowed:return "超出领地 · 请先占领附近据点"
 	if not wall_accessible(t,tiles):return "不能封死主城出口或居民工作区"
-	var cost=R.COST["wall"]
+	var cost=Content.get_building_def("wall").cost
 	for j in cost.size():
 		if t.res[j]<cost[j]*tiles.size():return "%s还缺 %d"%[R.RESOURCE[j],cost[j]*tiles.size()-t.res[j]]
 	return ""
@@ -210,7 +210,7 @@ func build_wall(t:Model.Team,tiles:Array)->String:
 	var state=_owner.get_ref()
 	var err=check_wall(t,tiles)
 	if err!="":return err
-	var cost=R.COST["wall"]
+	var cost=Content.get_building_def("wall").cost
 	for j in cost.size():t.res[j]-=cost[j]*tiles.size()
 	for c in tiles:
 		var b=make(t,"wall",c,false)

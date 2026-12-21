@@ -14,8 +14,8 @@ func train(t:Model.Team,dt:float):
 	while started and not t.train_queue.is_empty():
 		started=false
 		var queued:Model.Training=t.train_queue[0]
-		var train_def=Content.get_unit_def(str(queued.role))
-		var required_building=training_site(queued.role)
+		var train_def=Content.training_terms(queued.role)
+		var required_building=train_def.required_building
 		var building=null
 		for candidate in t.buildings:
 			if candidate.kind!=required_building or candidate.build<1:continue
@@ -31,7 +31,7 @@ func train(t:Model.Team,dt:float):
 		var active_job:=Model.Training.new()
 		active_job.role=queued.role
 		active_job.content_id=queued.content_id
-		active_job.remain=float(train_def.train_time if train_def!=null else 4.0)
+		active_job.remain=float(train_def.train_time)
 		active_job.building_id=building.id
 		active_job.summon=queued.summon
 		t.trains.append(active_job)
@@ -86,16 +86,16 @@ func cancel_training(t:Model.Team,index:int)->String:
 func enqueue_research(t:Model.Team,k:String)->String:
 	var state=_owner.get_ref()
 	var requested:=str(k)
-	if requested in R.SKILLS and t.race==0:return "人类使用 V2 科技线"
-	if requested in ["human_engineering","human_military_discipline","human_royalty"] and t.race!=0:return "只有人类可以研究 V2 科技"
+	var definition=Content.get_tech_def(requested)
+	if definition==null:return "未知研究"
+	if definition.classic and t.race==0:return "人类使用 V2 科技线"
+	if definition.race>=0 and definition.race!=t.race:return "只有人类可以研究 V2 科技"
 	if requested=="final_verdict":
-		var final_reason=state.economy.can(t,"final_verdict")
+		var final_reason=state.economy.can(t,requested)
 		if final_reason!="":return final_reason
-	elif requested not in R.SKILLS and requested not in ["human_engineering","human_military_discipline","human_royalty"]:return "未知研究"
 	var key:=requested
-	if requested=="legacy_arcana":key="arcana"
-	var current_level:int=int(t.tech.get(key,0))
-	var max_level:int=1 if requested=="final_verdict" else 3
+	var current_level:int=t.tech[key]
+	var max_level:int=definition.levels
 	if current_level>=max_level:return "已经升至顶级"
 	var total=int(t.research_queue.size())+(1 if t.research!=null else 0)
 	if total>=4:return "研究队列已满"
@@ -105,18 +105,14 @@ func enqueue_research(t:Model.Team,k:String)->String:
 	if t.research!=null and str(t.research.line)==key:
 		next_level=maxi(next_level,int(t.research.level)+1)
 	if next_level>max_level:return "已经升至顶级"
-	var definition=Content.get_tech_def(requested)
+	var duration=float(definition.research_time[next_level-1])
 	var bill:Array
-	var duration:float
-	if definition!=null and not definition.classic:
-		var base:Array=definition.base_cost.duplicate()
-		bill=[]
-		for value in base:bill.append(int(value)*next_level if requested!="final_verdict" else int(value))
-		var times:Array=definition.research_time
-		duration=float(times[mini(next_level-1,times.size()-1)])
-	else:
+	if definition.classic:
+		# Classic line prices track completed levels even for queued research.
 		bill=state.economy.price(t,key)
-		duration=25.0+15.0*(next_level-1)
+	else:
+		bill=[]
+		for value in definition.base_cost:bill.append(int(value)*next_level)
 	for j in bill.size():
 		if t.res[j]<bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],bill[j]-t.res[j]]
 	for j in bill.size():t.res[j]-=bill[j]
@@ -128,7 +124,7 @@ func enqueue_research(t:Model.Team,k:String)->String:
 	entry.total=duration
 	if t.research==null:t.research=entry
 	else:t.research_queue.append(entry)
-	if t.id==state.viewer:state.notice(str(definition.name if definition!=null else R.NAME.get(key,key))+"已入队 · %.0f 秒"%duration,t.id)
+	if t.id==state.viewer:state.notice(definition.name+"已入队 · %.0f 秒"%duration,t.id)
 	var hall=state.economy.first(t,"hall")
 	if hall!=null:state.emit("ring",hall.p,0.8,"",t.id)
 	return ""
@@ -141,7 +137,7 @@ func advance_research(t:Model.Team,dt:float):
 	if t.research.remain>0:return
 	var line:=str(t.research.line)
 	var level:=int(t.research.level)
-	t.tech[line]=maxi(int(t.tech.get(line,0)),level)
+	t.tech[line]=maxi(int(t.tech[line]),level)
 	if line=="human_engineering" and level==2:
 		for b in t.buildings:
 			b.max=roundi(float(b.max)*1.15)
@@ -154,17 +150,17 @@ func advance_research(t:Model.Team,dt:float):
 func check_training(t:Model.Team,id:String)->StringName:
 	var state=_owner.get_ref()
 	var unit=Content.get_unit_def(id)
-	var key=state.spawn.mechanic_key(id)
+	var terms=Content.training_terms(id)
+	if terms==null:return &"unknown_content"
+	var key=unit.mechanic if unit!=null else id
 	var era:int=t.age if t.race==0 else t.level
 	if t.cool.get(key,0.0)>0:return &"cooldown"
+	if unit!=null and unit.race!=t.race:return &"wrong_race"
+	if era<terms.age:return &"age_required"
+	if state.economy.count(t,terms.required_building)<=0:return &"building_required"
 	if unit!=null:
-		if unit.race!=t.race:return &"wrong_race"
-		if era<unit.age:return &"age_required"
-		if state.economy.count(t,unit.required_building)<=0:return &"building_required"
 		for extra in unit.extra_buildings:
 			if state.economy.count(t,extra)<=0:return &"building_required"
-	if era<R.TROOP_LEVEL.get(key,1):return &"age_required"
-	if state.economy.count(t,training_site(id))<=0:return &"building_required"
 	if not state.economy.has_room_for(t,id):return &"insufficient_supply"
 	if t.trains.size()+t.train_queue.size()>=8:return &"queue_full"
 	var bill=state.economy.price(t,id)
@@ -172,20 +168,16 @@ func check_training(t:Model.Team,id:String)->StringName:
 		if t.res[j]<bill[j]:return &"insufficient_resources"
 	return &"ok"
 
-func training_site(id:String)->String:
-	var unit=Content.get_unit_def(id)
-	if unit!=null:return unit.required_building
-	return "school" if id in ["monk","mage"] else "camp"
-
 func training_message(t:Model.Team,id:String,code:StringName)->String:
 	var state=_owner.get_ref()
-	var unit=Content.get_unit_def(id)
+	var terms=Content.training_terms(id)
+	if terms==null:return "无效指令"
 	var key=state.spawn.mechanic_key(id)
 	match code:
 		&"cooldown":return "冷却还剩 %.1f 秒"%t.cool[key]
 		&"wrong_race":return "该单位不属于当前种族"
-		&"age_required":return "需要时代 %d"%(unit.age if unit!=null else R.TROOP_LEVEL[key])
-		&"building_required":return "需要"+Content.get_building_def(training_site(id)).name
+		&"age_required":return "需要时代 %d"%terms.age
+		&"building_required":return "需要"+Content.get_building_def(terms.required_building).name
 		&"insufficient_supply":return "供给不足，请先建造民居或提高大厅等级"
 		&"queue_full":return "训练队列已满"
 		&"insufficient_resources":

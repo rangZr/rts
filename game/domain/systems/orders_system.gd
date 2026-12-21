@@ -69,24 +69,17 @@ func execute_action(t:Model.Team,k:String,x:int,y:int)->String:
 func resolve_action(t:Model.Team,k:String,target=null)->String:
 	var state=_owner.get_ref()
 	var requested:=str(k)
-	var definition=Content.get_unit_def(requested)
-	k=state.spawn.mechanic_key(requested)
 	var err=state.economy.can(t,requested)
 	if err!="":return err
 	var cost=state.economy.price(t,requested)
-	if k=="recruit":
-		if target==null:target=state.economy.closest(t,t.wanderers)
-		if target==null or not t.wanderers.has(target):return "没有可招募的流民"
-		t.recruit=target
-		state.movement.go(t,t.lord,target.p)
-	elif k=="rally":
+	if k=="rally":
 		if target==null:target=t.lord.p
 		if not state.ground(t.id,state.cell(t.id,target)):return "请在陆地插旗"
 		t.flag=state.spot(t.id,state.movement.near_tile(t,state.cell(t.id,target)))
 		t.flagged=true
 		state.movement.assign_formation(t)
 		state.emit("ring",t.flag,0.75,"",t.id)
-	elif k in R.SKILLS or k in ["human_engineering","human_military_discipline","human_royalty","final_verdict"]:
+	elif Content.get_tech_def(k)!=null:
 		return state.production.enqueue_research(t,k)
 	elif k=="crown":
 		t.level+=1
@@ -102,11 +95,12 @@ func resolve_action(t:Model.Team,k:String,target=null)->String:
 	elif k in ["thunder","meteor","verdict"]:state.ability.cast(t,k)
 	elif Content.get_landmark_def(k)!=null:return state.construction.start_landmark(t,k,target)
 	elif k=="soulmist":
-		t.soul-=30
-		t.cool["soulmist"]=30.0
+		var ability=Content.get_ability_def(k)
+		t.soul-=ability.cost
+		t.cool[k]=float(ability.cooldown)
 		var mist:=Model.Mist.new()
 		mist.p=t.lord.p
-		mist.remain=16.0
+		mist.remain=ability.duration
 		mist.cool=0.0
 		t.mist_fields.append(mist)
 		state.emit("ring",t.lord.p,1.4,"",t.id)

@@ -65,15 +65,15 @@ func guardian_struck(m:Model.Monster,dmg:int,team:int):
 func grant_relic_item(t:Model.Team):
 	var state=_owner.get_ref()
 	if t.items.size()>=3:return
-	var order=["iron_seal","royal_banner","tide_lens"]
-	for item_id in order:
+	for definition in Content.groups.items:
+		var item_id=definition.id
 		if item_id in t.items:continue
 		t.items.append(item_id)
-		if item_id=="iron_seal":
+		if definition.stat=="building_health":
 			for b in t.buildings:
-				b.max=roundi(float(b.max)*1.10)
+				b.max=roundi(float(b.max)*definition.value)
 				b.hp=b.max
-		if t.id==state.viewer:state.notice("获得装备 · "+str(Content.get_item_def(item_id).name),t.id)
+		if t.id==state.viewer:state.notice("获得装备 · "+definition.name,t.id)
 		return
 
 func guardian_step(dt:float):
@@ -173,7 +173,7 @@ func objectives(dt:float):
 				if s.reward>=42 and g.economy.has_room(t):
 					s.reward=0
 					var p=g.spot(t.id,g.movement.near_tile(t,g.cell(t.id,s.p+Vector2(0,102))))
-					var v=g.spawn.unit(t,"raider",p)
+					var v=g.spawn.unit(t,Content.unit_for(t.race,"raider").id,p)
 					v.cmd="hold"
 					g.emit("ring",p,1.0,"",s.team)
 					if t.id==g.viewer:g.notice("雇佣兵已在营地报到",t.id)

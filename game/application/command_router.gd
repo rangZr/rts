@@ -46,13 +46,14 @@ func validate(state, command: Command, expected: int, ai: bool) -> Result:
 		p.category="action"
 	else:
 		if not id.is_valid_ascii_identifier(): id=Alias.display_id(race,id)
-		if Catalog.get_unit_def(id)!=null:
+		var unit=Catalog.get_unit_def(id)
+		if unit!=null and unit.playable:
 			p.category="training"
 		elif Catalog.get_building_def(id)!=null and id not in ["hall","wall"]:
 			p.category="building"
 		elif Catalog.get_landmark_def(id)!=null:
 			p.category="landmark"
-		elif Catalog.get_tech_def(id)!=null and id!="legacy_arcana":
+		elif Catalog.get_tech_def(id)!=null:
 			p.category="technology"
 		else:
 			var canonical=Alias.resolve(race,id)

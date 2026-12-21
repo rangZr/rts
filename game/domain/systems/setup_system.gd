@@ -50,6 +50,7 @@ func settle(i:int):
 	t.base=state.bases[i]
 	t.res=[48,55,25,40]
 	t.soul=0
+	# TIDE4 and the v0.6 replay serialize this exact field order, including the unused legacy_arcana slot.
 	t.tech={"wealth":0,"navy":0,"arcana":0,"human_engineering":0,"human_military_discipline":0,"human_royalty":0,"legacy_arcana":0,"final_verdict":0}
 	t.mana=65.0
 	t.level=1
@@ -174,18 +175,13 @@ func settle(i:int):
 		var u=state.spawn.unit(t,"worker",state.spot(i,c))
 		u.labor=j%4
 		u.work=state.rng.randf_range(0,1)
-	var opening_roster:Array
-	if t.race==0:
-		opening_roster=["human_spearman","human_gunner","human_shieldguard","human_gunner","human_spearman"]
-	else:
-		var legacy_prefix=["","elf","orc","undead"][t.race]
-		opening_roster=["legacy_"+legacy_prefix+"_sword","legacy_"+legacy_prefix+"_bow","legacy_"+legacy_prefix+"_spear","legacy_"+legacy_prefix+"_bow","legacy_"+legacy_prefix+"_sword"]
+	var opening_roster=Content.RACES[t.race].opening_roster
 	for j in (5 if state.meadow else 3):
 		var p=state.spot(i,R.adapt(i,Vector2i(3+j%3,-1+int(j/3))))
 		state.spawn.unit(t,opening_roster[j],p)
 	if state.mode==2:
-		state.spawn.unit(t,"human_witch" if t.race==0 else "legacy_"+["","elf","orc","undead"][t.race]+"_mage",t.flag+Vector2(0,50))
-		state.spawn.unit(t,"human_gunner" if t.race==0 else "legacy_"+["","elf","orc","undead"][t.race]+"_bow",t.flag-Vector2(48,0))
+		state.spawn.unit(t,Content.unit_for(t.race,"mage").id,t.flag+Vector2(0,50))
+		state.spawn.unit(t,Content.unit_for(t.race,"bow").id,t.flag-Vector2(48,0))
 	# No free wanderers are placed in the opening formation or spawned later.
 	state.movement.assign_formation(t)
 

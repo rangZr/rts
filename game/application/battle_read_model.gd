@@ -4,7 +4,6 @@ extends RefCounted
 ## A detached frame. No live entities, session, scene or input callbacks are retained.
 const Catalog=preload("res://game/content/catalog.gd")
 const Visuals=preload("res://game/content/visuals.gd")
-const Aliases=preload("res://game/content/legacy_aliases.gd")
 const R=preload("res://game/rules.gd")
 
 var viewer: int
@@ -151,13 +150,36 @@ func unit_label(team,id:String)->String:
 func unit_art_key(id:String)->String:
 	return Visuals.unit_sheet(id)
 
-func content_id_for(team,key:String)->String:
-	if Catalog.get_unit_def(key)!=null:return key
-	return Aliases.resolve(team.race,key)
-
-func runtime_mechanic_key(id:String,fallback:String)->String:
+func unit_info(id:String):
 	var unit=Catalog.get_unit_def(id)
-	return unit.mechanic if unit!=null else fallback
+	if unit==null:return null
+	return freeze({"id":unit.id,"name":unit.name,"age":unit.age,"signature":unit.signature,
+		"description":unit.description,"role":unit.role,"supply":unit.supply,"mechanic":unit.mechanic})
+
+func portrait(race:int,id:String):
+	var unit=Catalog.get_unit_def(id)
+	if unit==null:unit=Catalog.unit_for(race,id)
+	if unit==null:return null
+	return freeze({"sheet":Visuals.unit_sheet(unit.id),"role":unit.role,"mechanic":unit.mechanic})
+
+func landmark_info(id:String):
+	var landmark=Catalog.get_landmark_def(id)
+	if landmark==null:return null
+	return freeze({"age":landmark.age,"effect":landmark.effect})
+
+func building_sheet(id:String)->String:
+	if not Visuals.has_building_sheet(id):return ""
+	return Visuals.building_sheet(id,viewer)
+
+func equipment(id:String):
+	var item=Catalog.get_item_def(id)
+	return freeze({"name":item.name,"effect":item.effect}) if item!=null else null
+
+func hero_skill_names(race:int)->Array:
+	return freeze(Catalog.hero_for(race).abilities.map(func(id):return Catalog.get_ability_def(id).name))
+
+func roster_names(race:int)->Array:
+	return freeze(Catalog.roster(race).map(func(id):return Catalog.get_unit_def(id).name))
 
 func roster_for_building(team,site:String)->Array:
 	return Catalog.roster(team.race,site)

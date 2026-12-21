@@ -18,7 +18,7 @@ func hero_cast(t:Model.Team,slot:int)->String:
 	if slot<1 or slot>3:return "无效领主技能"
 	if t.lord.away:return "领主正在休养"
 	var key="hero"+str(slot)
-	var hero=Content.get_hero_def(Content.RACES[t.race].hero)
+	var hero=Content.hero_for(t.race)
 	var ability=Content.get_ability_def(hero.abilities[slot-1])
 	if t.hero_cool.get(key,0.0)>0.0:return "技能冷却还剩 %.1f 秒"%t.hero_cool[key]
 	if slot==3 and t.hero_level<5:return "终极技能需要领主 5 级"
@@ -27,13 +27,13 @@ func hero_cast(t:Model.Team,slot:int)->String:
 	t.hero_cool[key]=float(ability.cooldown)
 	match slot:
 		1:
-			t.hero_boost=8.0
+			t.hero_boost=ability.duration
 			state.notice("鼓舞 · 部队伤害提升",t.id)
 		2:
-			t.hero_shield=5.0
+			t.hero_shield=ability.duration
 			state.notice("圣盾 · 领主附近部队获得保护",t.id)
 		3:
-			t.hero_boost=15.0
+			t.hero_boost=ability.duration
 			for u in t.people:
 				if u.kind in R.TROOPS and state.combat.can_select(u):u.cool=0.0
 			state.notice("王者命令 · 部队立即整备",t.id)
@@ -54,23 +54,23 @@ func power(t:Model.Team,k:String)->int:
 	var state=_owner.get_ref()
 	var spell_level:int=t.tech.human_royalty if t.race==0 else t.tech.arcana
 	var arc:float=1.0+spell_level*0.20
-	if "tide_lens" in t.items:arc*=1.08
-	if k=="thunder":return roundi((88+min(3,state.economy.count(t,"bolt"))*12)*arc)
-	if k=="meteor":return roundi((141+min(2,state.economy.count(t,"school"))*24)*arc)
-	if k=="verdict":return maxi(1,roundi(state.full*0.08))
+	arc*=Content.equipment_value(t.items,"spell_power",1.0)
+	var ability=Content.get_ability_def(k)
+	if k=="thunder":return roundi((ability.power+min(ability.max_sites,state.economy.count(t,"bolt"))*ability.power_per_site)*arc)
+	if k=="meteor":return roundi((ability.power+min(ability.max_sites,state.economy.count(t,"school"))*ability.power_per_site)*arc)
+	if k=="verdict":return maxi(1,roundi(state.full*ability.damage_fraction))
 	return 0
 
 func travel(t:Model.Team,k:String)->float:
-	if k=="meteor":return 1.1
-	if k=="verdict":return 1.2
+	if k in ["meteor","verdict"]:return Content.get_ability_def(k).travel_time
 	var b=tower(t)
 	return flight_time(b.p-Vector2(0,124)) if b!=null else 0.0
 
 func cast(t:Model.Team,k:String):
 	var state=_owner.get_ref()
 	var source=tower(t) if k=="thunder" else state.economy.first(t,"hall")
-	var wait=0.9 if k=="thunder" else (2.2 if k=="meteor" else 2.5)
 	var ability=Content.get_ability_def(k)
+	var wait=ability.cast_time
 	t.mana-=float(ability.cost)
 	t.cool[k]=float(ability.cooldown)
 	var speed=travel(t,k)

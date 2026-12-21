@@ -2,6 +2,7 @@
 class_name ContentCatalog
 extends RefCounted
 ## Discover data scripts in both a source checkout and an exported resource pack.
+const LegacyTraining=preload("legacy_training.gd")
 const Validation = preload("res://game/content/validation.gd")
 const TYPES = {
 	"units":preload("definitions/unit_def.gd"),
@@ -16,8 +17,6 @@ const TYPES = {
 static var groups := {}
 static var _index := {}
 static var RACES: Array
-static var HUMAN_UNITS: Array
-static var LEGACY_UNITS: Array
 
 static func _static_init():
 	for group in TYPES:
@@ -34,6 +33,7 @@ static func _static_init():
 				definitions.append(entry)
 				index[entry.id]=entry
 		index.make_read_only()
+		if group=="items": definitions.sort_custom(func(a,b):return a.sort_order<b.sort_order)
 		if group=="races": definitions.sort_custom(func(a,b): return a.race<b.race)
 		definitions.make_read_only()
 		groups[group]=definitions
@@ -41,10 +41,6 @@ static func _static_init():
 	groups.make_read_only()
 	_index.make_read_only()
 	RACES=groups.races
-	HUMAN_UNITS=groups.units.filter(func(u): return u.race==0 and u.playable)
-	LEGACY_UNITS=groups.units.filter(func(u): return u.race!=0 and u.playable)
-	HUMAN_UNITS.make_read_only()
-	LEGACY_UNITS.make_read_only()
 
 static func validate(candidate: Dictionary = groups) -> Array[String]:
 	return Validation.validate(candidate)
@@ -85,3 +81,50 @@ static func roster(race: int, building: String = "") -> Array:
 			units.append(unit)
 	units.sort_custom(func(a,b):return a.sort_order<b.sort_order)
 	return units.map(func(u):return u.id)
+
+static func hero_for(race:int):
+	return get_hero_def(RACES[race].hero)
+
+static func unit_for(race:int,mechanic:String):
+	for id in RACES[race].roster:
+		var unit=get_unit_def(id)
+		if unit.mechanic==mechanic:return unit
+	return null
+
+static func building_deck(section:int)->Array:
+	if section<0 or section>1:return []
+	var entries=groups.buildings.filter(func(b):return b.deck_order[section]>=0)
+	entries.sort_custom(func(a,b):return a.deck_order[section]<b.deck_order[section])
+	return entries.map(func(b):return b.id)
+
+static func technology_deck(race:int)->Array:
+	var cards=[]
+	var lines=RACES[race].techs
+	var count=1
+	for id in lines:
+		var tech=get_tech_def(id)
+		if not tech.classic:count=maxi(count,tech.levels)
+	for level in count:
+		for id in lines:
+			if level<get_tech_def(id).levels:cards.append(id)
+	cards.append("final_verdict")
+	return cards
+
+static func deck(race:int,section:int)->Array:
+	match section:
+		0,1:return building_deck(section)
+		2:return roster(race)
+		3:return technology_deck(race)
+		4:return RACES[race].landmarks
+	return []
+
+static func equipment_value(items:Array,stat:String,initial:float)->float:
+	for id in items:
+		var item=get_item_def(id)
+		if item!=null and item.stat==stat:return item.value
+	return initial
+
+static func training_terms(key:String):
+	var definition=get_unit_def(key)
+	if definition!=null:return definition
+	return LegacyTraining.TERMS.get(key)

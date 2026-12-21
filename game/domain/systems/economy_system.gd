@@ -71,8 +71,13 @@ func price(t:Model.Team,k:String)->Array:
 		return unit_cost
 	k=state.spawn.mechanic_key(k)
 	var building=Content.get_building_def(k)
-	if building==null and not R.COST.has(k):return []
-	var c:Array=building.cost.duplicate() if building!=null else R.COST[k].duplicate()
+	var research=Content.get_tech_def(k)
+	var c:Array
+	if building!=null:c=building.cost.duplicate()
+	elif research!=null and research.classic:c=research.base_cost.duplicate()
+	elif k in R.TROOPS:c=Content.training_terms(k).cost.duplicate()
+	elif R.ACTION_COST.has(k):c=R.ACTION_COST[k].duplicate()
+	else:return []
 	var n:int=t.tech[k]+1 if k in R.SKILLS else (t.level if k=="crown" else 1)
 	for j in c.size():c[j]*=n
 	if t.race==0 and t.landmark_status("human_ironworks")=="completed" and building!=null and k!="hall":
@@ -99,10 +104,8 @@ func army_supply(t:Model.Team)->int:
 	return total
 
 func unit_supply(k:String)->int:
-	var state=_owner.get_ref()
-	var definition=Content.get_unit_def(str(k))
-	if definition!=null:return int(definition.supply)
-	return int({"sword":1,"bow":1,"spear":1,"monk":1,"mage":2,"raider":1}.get(state.spawn.mechanic_key(k),1))
+	var terms=Content.training_terms(k)
+	return terms.supply if terms!=null else 1
 
 func unit_supply_for(t:Model.Team,k:String)->int:
 	var value=unit_supply(k)
@@ -149,7 +152,8 @@ func can(t:Model.Team,k:String)->String:
 			if t.res[j]<landmark_bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],landmark_bill[j]-t.res[j]]
 		return ""
 	if k=="recruit":return "流民招募已移除"
-	if t.race==0 and k in R.SKILLS:return "人类使用 V2 科技线"
+	var tech=Content.get_tech_def(k)
+	if t.race==0 and tech!=null and tech.classic:return "人类使用 V2 科技线"
 	if t.cool.get(k,0.0)>0.0:return "冷却还剩 %.1f 秒"%t.cool[k]
 	if definition!=null or k in R.TROOPS:
 		var code=state.production.check_training(t,requested)
@@ -157,11 +161,11 @@ func can(t:Model.Team,k:String)->String:
 	var progression:int=t.age if t.race==0 else t.level
 	var building=Content.get_building_def(k)
 	if building!=null and progression<building.age:return "需要时代 %d"%building.age
-	if k in R.SKILLS and t.race!=0 and t.tech[k]>=3:return "已经升至顶级"
-	if k in ["human_engineering","human_military_discipline","human_royalty"]:
-		if t.race!=0:return "只有人类可以研究 V2 科技"
-		if t.tech.get(k,0)>=3:return "已经升至顶级"
-		var tech_level:int=int(t.tech.get(k,0))+1
+	if tech!=null and tech.classic and t.tech[k]>=tech.levels:return "已经升至顶级"
+	if tech!=null and tech.race>=0:
+		if t.race!=tech.race:return "只有人类可以研究 V2 科技"
+		if t.tech[k]>=tech.levels:return "已经升至顶级"
+		var tech_level:int=int(t.tech[k])+1
 		var tech_age:int=tech_level
 		if t.age<tech_age:return "需要时代 %d"%tech_age
 	if k=="final_verdict":
@@ -171,28 +175,23 @@ func can(t:Model.Team,k:String)->String:
 	if k=="crown" and t.level>=3:return "已经升至顶级"
 	if k=="trade" and count(t,"market")==0:return "先建一座市场"
 	if k=="repair" and injured(t)==null:return "建筑均完好"
-	if k=="recruit":
-		if t.lord.away:return "领主正在休养"
-		if t.recruit!=null:return "领主正在招募"
-		if t.wanderers.is_empty():return "等待流民到来"
-		if not has_room(t):return "请先建民居增加人口"
 	if k in ["meteor","thunder"]:
 		if t.cast!=null:return "已有技能正在蓄力"
 		var spell_tech:int=t.tech.human_royalty if t.race==0 else t.tech.arcana
 		var spell_age:int=t.age if t.race==0 else t.level
 		if k=="thunder" and (spell_age<2 or spell_tech<1 or count(t,"school")==0):return "需要 II 级大厅、魔法建筑和王室 I 级"
 		if k=="meteor" and (spell_age<3 or spell_tech<2 or count(t,"school")==0):return "需要 III 级大厅、魔法建筑和王室 II 级"
-		if k=="meteor" and t.mana<60.0:return "需要 60 法力"
+		if k=="meteor" and t.mana<Content.get_ability_def(k).cost:return "需要 60 法力"
 		if k=="thunder" and count(t,"bolt")==0:return "请先建雷塔"
 	if k=="verdict":
 		var era:int=t.age if t.race==0 else t.level
 		if era<3 or count(t,"school")==0:return "需要 III 级大厅和魔法学院"
 		if t.tech.final_verdict<1 and not (t.race!=0 and t.tech.arcana>=3):return "需要完成终潮裁决研究"
-		if t.mana<80.0:return "需要 80 法力"
+		if t.mana<Content.get_ability_def(k).cost:return "需要 80 法力"
 	if k=="soulmist":
 		if t.race!=3:return "只有亡灵可以施放魂雾术"
 		if t.tech.arcana<1:return "需要完成魂雾术研究"
-		if t.soul<30:return "需要 30 魂质"
+		if t.soul<Content.get_ability_def(k).cost:return "需要 30 魂质"
 		if t.mist_fields.size()>=2:return "场上最多同时存在两个魂雾区域"
 	var bill=price(t,requested)
 	for j in bill.size():
