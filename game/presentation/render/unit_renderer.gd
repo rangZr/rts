@@ -180,12 +180,3 @@ static func rider(canvas,u:Model.Unit):
 		var n=head-Vector2(0,41+sin(canvas.time*4)*4)
 		canvas.draw_colored_polygon(PackedVector2Array([n-Vector2(9,0),n+Vector2(9,0),n+Vector2(0,10)]),Palette.GOLD)
 		if canvas.app.show_names:canvas.label("领主",n-Vector2(0,6),16,Palette.GOLD,1,3)
-
-static func wanderer(canvas,t:Model.Team,w:Model.Site):
-	var p:Vector2=w.p
-	canvas.anim("0/pawn_idle",p,Vector2(192,192),int(canvas.time*8)+w.id,0.64,Vector2(0.5,0.7),w.id%2==0,Color("e4ceb5"))
-	if t.id==canvas.game.viewer and canvas.app.screen!="title":
-		var q=p-Vector2(0,59+sin(canvas.time*3+w.id)*4)
-		canvas.draw_circle(q,13,Palette.INK)
-		canvas.icon("gold",q,21)
-		if w==t.recruit:canvas.rim(q,Vector2(16,16),Palette.GOLD,3)

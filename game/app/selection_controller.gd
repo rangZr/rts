@@ -22,8 +22,6 @@ func object_at(m:Vector2,orders:=false):
 			distance=d
 			closest=mob
 	if closest!=null:return closest
-	for w in app.world.teams[app.world.viewer].wanderers:
-		if m.distance_to(w.p-Vector2(0,32))<maxf(43,radius):return w
 	if app.world.meadow:
 		var point=app.world.field.closest_post(m+Vector2(0,32),150 if app.lens>0.23 else 217)
 		if point!=null:return point
@@ -53,7 +51,6 @@ func prune_selection():
 		if app.selection.is_empty():app.context_ui=false
 	if app.selected==null:return
 	if (app.selected is Model.Vital) and app.selected.hp<=0:clear_selection()
-	elif app.selected!=null and app.selected.kind=="wanderer" and not app.world.teams[app.world.viewer].wanderers.has(app.selected):clear_selection()
 	elif app.selected!=null and app.selected.team!=app.world.viewer and not (app.selected is Model.Objective) and not app.world.vision(app.selected.p):clear_selection()
 
 func choose(units:Array,add:bool,toggle:bool):

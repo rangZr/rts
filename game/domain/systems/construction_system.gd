@@ -26,10 +26,6 @@ func make(t:Model.Team,k:String,c:Vector2i,ready:=false)->Model.Building:
 	b.cool=0.0
 	b.ruin=0.0
 	b.last_hit=-10.0
-	b.gate=false
-	b.open=false
-	b.auto_gate=false
-	b.passage_until=0.0
 	b.rally=null
 	state.lookup[b.id]=b
 	t.buildings.append(b)
@@ -38,94 +34,10 @@ func make(t:Model.Team,k:String,c:Vector2i,ready:=false)->Model.Building:
 			var q=c+Vector2i(x,y)
 			t.occupied[q]=b
 			if state.meadow:
-				var here=state.absolute(t.id,q)
-				# A wall is a construction site until a worker finishes it.
-				# Other buildings keep their original footprint reservation while
-				# under construction so workers can build safely around them.
-				state.field.paths.set_solid(here,ready or k!="wall")
-				state.occupied_all[here]=b
+				# Reserve the entire footprint from placement through completion.
+				state.field.paths.set_solid(state.absolute(t.id,q),true)
 	if ready:t.count[k]=t.count.get(k,0)+1
 	return b
-
-func wall_tiles(a:Vector2i,b:Vector2i)->Array:
-	if absi(b.x-a.x)>=absi(b.y-a.y):b=Vector2i(b.x,a.y)
-	else:b=Vector2i(a.x,b.y)
-	var out=[]
-	var step=Vector2i(signi(b.x-a.x),signi(b.y-a.y))
-	var p=a
-	out.append(p)
-	while p!=b:
-		p+=step
-		out.append(p)
-	return out
-
-func wall_accessible(t:Model.Team,tiles:Array)->bool:
-	var state=_owner.get_ref()
-	if not state.meadow:return true
-	var changed=[]
-	for c in tiles:
-		var q=state.absolute(t.id,c)
-		if state.field.paths.open_tile(q):
-			state.field.paths.set_solid(q,true)
-			changed.append(q)
-	var start=state.absolute(t.id,state.cell(t.id,t.people[0].p if not t.people.is_empty() else t.base))
-	if not state.field.paths.open_tile(start):
-		for d in Valley.DIRS:
-			if state.field.paths.open_tile(start+d):
-				start+=d
-				break
-	var queue=[start]
-	var seen={start:true}
-	var idx=0
-	while idx<queue.size():
-		var cur=queue[idx]
-		idx+=1
-		for d in Valley.DIRS:
-			var nxt=cur+d
-			if state.field.paths.open_tile(nxt) and not seen.has(nxt):
-				seen[nxt]=true
-				queue.append(nxt)
-	for u in t.people:
-		if u.kind=="worker" and not anchor_reached(u.p,seen):
-			for q in changed:state.field.paths.set_solid(q,false)
-			return false
-	for source in t.sources.slice(0,2):
-		if source!=null and not anchor_reached(source.p,seen):
-			for q in changed:state.field.paths.set_solid(q,false)
-			return false
-	for q in changed:state.field.paths.set_solid(q,false)
-	return true
-
-func anchor_reached(p:Vector2,seen:Dictionary)->bool:
-	var c=Valley.tile(p)
-	if seen.has(c):return true
-	for d in Valley.DIRS:
-		if seen.has(c+d):return true
-	return false
-
-func check_wall(t:Model.Team,tiles:Array)->String:
-	var state=_owner.get_ref()
-	if not state.meadow:return "草地地图才能拖出城墙"
-	if tiles.is_empty():return "请选择城墙位置"
-	if tiles.size()>32:return "单次最多拖出 32 格城墙"
-	var unique={}
-	for c in tiles:
-		if unique.has(c):return "城墙不能重复占格"
-		unique[c]=true
-		if not state.ground(t.id,c):return "城墙必须建在陆地上"
-		if t.occupied.has(c):return "城墙位置已有建筑或资源"
-		var at=state.spot(t.id,c)
-		var allowed=at.distance_squared_to(t.base)<pow(690+76*t.level,2)
-		for b in t.buildings:
-			if b.build>=1 and b.kind in ["wall","guard","beacon","outpost"] and at.distance_squared_to(b.p)<pow(320,2):allowed=true
-		for s in state.posts:
-			if s.team==t.id and at.distance_to(s.p)<536:allowed=true
-		if not allowed:return "超出领地 · 请先占领附近据点"
-	if not wall_accessible(t,tiles):return "不能封死主城出口或居民工作区"
-	var cost=Content.get_building_def("wall").cost
-	for j in cost.size():
-		if t.res[j]<cost[j]*tiles.size():return "%s还缺 %d"%[R.RESOURCE[j],cost[j]*tiles.size()-t.res[j]]
-	return ""
 
 func accessible(t:Model.Team,c:Vector2i,sz:Vector2i)->bool:
 	var state=_owner.get_ref()
@@ -158,6 +70,7 @@ func accessible(t:Model.Team,c:Vector2i,sz:Vector2i)->bool:
 	return true
 
 func check_site(t:Model.Team,k:String,c:Vector2i,paths:=true)->String:
+	if Content.get_building_def(k)==null and Content.get_landmark_def(k)==null:return "未知建筑"
 	var state=_owner.get_ref()
 	var sz=R.area(k)
 	var centre=state.spot(t.id,c,sz)
@@ -205,83 +118,6 @@ func build(t:Model.Team,k:String,c:Vector2i)->String:
 			least=dist
 	if builder!=null:assign_builder(t,builder,b)
 	return ""
-
-func build_wall(t:Model.Team,tiles:Array)->String:
-	var state=_owner.get_ref()
-	var err=check_wall(t,tiles)
-	if err!="":return err
-	var cost=Content.get_building_def("wall").cost
-	for j in cost.size():t.res[j]-=cost[j]*tiles.size()
-	for c in tiles:
-		var b=make(t,"wall",c,false)
-		b.wall_axis=Vector2i(1,0) if tiles.size()<2 else Vector2i(signi(tiles[-1].x-tiles[0].x),signi(tiles[-1].y-tiles[0].y))
-		if t.race==3:
-			# Undead foundations are raised through the underground channel. No
-			# worker is assigned, including for compatibility wall commands.
-			var job:=Model.Construction.new()
-			job.b=b
-			job.remain=9.0
-			t.underground_queue.append(job)
-	# Place all sites first, then assign available farmers. This makes a
-	# dragged wall read as one construction job while preserving per-tile
-	# progress and deterministic LAN simulation.
-	state.movement.rebuild_paths(t)
-	if t.race!=3:
-		for u in t.people:
-			if u.kind=="worker" and u.task not in ["build","return","escape","train","mend","safe"]:
-				state.economy.find_job(t,u)
-	for side in state.teams:
-		if side.id!=t.id:state.movement.rebuild_paths(side)
-	state.emit("dust",state.spot(t.id,tiles[0]),0.42)
-	if t.id==state.viewer:state.audio("build")
-	return ""
-
-func make_gate(t:Model.Team,b:Model.Building)->String:
-	var state=_owner.get_ref()
-	if not state.meadow:return "草地地图才能建造城门"
-	if b==null or b.kind!="wall" or b.team!=t.id:return "请选择己方城墙"
-	# A foundation can be converted while the farmer is still building it.
-	# This mirrors the wall workflow in Age of Empires IV: the selected tile
-	# keeps its construction job, then finishes as the chosen gate piece.
-	if b.gate:return "这格已经是城门"
-	var gate_cost=[0,2,1,0]
-	for j in gate_cost.size():
-		if t.res[j]<gate_cost[j]:return "%s还缺 %d"%[R.RESOURCE[j],gate_cost[j]-t.res[j]]
-	for j in gate_cost.size():t.res[j]-=gate_cost[j]
-	b.gate=true
-	b.open=true
-	b.auto_gate=true
-	b.passage_until=state.elapsed+2.0
-	state.field.paths.set_solid(state.absolute(t.id,b.tile),false)
-	state.movement.rebuild_paths(t)
-	state.emit("ring",b.p,0.7,"",t.id)
-	return ""
-
-func toggle_gate(t:Model.Team,b:Model.Building):
-	var state=_owner.get_ref()
-	if not state.meadow or b==null or not b.gate:return
-	b.open=not b.open
-	if b.open:
-		b.passage_until=state.elapsed+2.4 if b.auto_gate else 0.0
-	else:
-		b.auto_gate=false
-		b.passage_until=0.0
-	state.field.paths.set_solid(state.absolute(t.id,b.tile),not b.open)
-	state.movement.rebuild_paths(t)
-	state.notice("城门已"+("开启" if b.open else "关闭"),t.id)
-
-func toggle_gate_auto(t:Model.Team,b:Model.Building):
-	var state=_owner.get_ref()
-	if not state.meadow or b==null or not b.gate:return
-	b.auto_gate=not b.auto_gate
-	if b.auto_gate:
-		if not b.open:
-			b.open=true
-			state.field.paths.set_solid(state.absolute(t.id,b.tile),false)
-			state.movement.rebuild_paths(t)
-		b.passage_until=state.elapsed+2.4
-	else:b.passage_until=0.0
-	state.notice("城门自动开门" if b.auto_gate else "城门自动开门已关闭",t.id)
 
 func landmark_site(t:Model.Team,id:String)->Vector2i:
 	var state=_owner.get_ref()
@@ -461,7 +297,7 @@ func work_site(t:Model.Team,u:Model.Unit,dt:float):
 			return
 		state.movement.pose(u,"interact_hammer")
 		var before:int=int(b.build*10)
-		var step=dt/(2.7 if b.kind=="wall" else 5.5)
+		var step=dt/5.5
 		b.build=minf(b.build+step,1.0)
 		if int(b.build*10)>before:
 			state.emit("dust",b.p+Vector2(state.rng.randf_range(-24,24),7),0.38)
@@ -469,13 +305,6 @@ func work_site(t:Model.Team,u:Model.Unit,dt:float):
 		if b.build>=1.0:
 			b.builder=0
 			b.hp=b.max
-			if b.kind=="wall":
-				# A gate remains a passage after its masonry completes.  A plain
-				# wall becomes solid at the end of construction.
-				state.field.paths.set_solid(state.absolute(t.id,b.tile),not b.gate or not b.open)
-				state.movement.rebuild_paths(t)
-				for side in state.teams:
-					if side.id!=t.id:state.movement.rebuild_paths(side)
 			t.count[b.kind]=state.economy.count(t,b.kind)+1
 			t.jobs_done+=1
 			u.task="idle"
@@ -484,28 +313,6 @@ func work_site(t:Model.Team,u:Model.Unit,dt:float):
 				state.audio("finish")
 			state.emit("ring",b.p,0.8,"",t.id)
 		return
-
-func update_gates(t:Model.Team):
-	var state=_owner.get_ref()
-	for b in t.buildings:
-		if b.kind!="wall" or not b.gate or not b.auto_gate:continue
-		if b.open and b.passage_until>0.0 and state.elapsed>=b.passage_until:
-			var occupied=false
-			for u in t.people:
-				# Resource workers can pause beside a gate while harvesting. They do
-				# not represent a passage in progress, so only builders and moving
-				# units keep an automatic gate open.
-				if u.kind=="worker" and u.task not in ["build","mend"]:continue
-				if not u.away and u.p.distance_to(b.p)<78.0:
-					occupied=true
-					break
-			if occupied:
-				b.passage_until=state.elapsed+0.75
-			else:
-				b.open=false
-				b.passage_until=0.0
-				state.field.paths.set_solid(state.absolute(t.id,b.tile),true)
-				state.movement.rebuild_paths(t)
 
 func site(t:Model.Team,k:String,c:Vector2i,paths:bool)->String:
 	var g=_owner.get_ref()
@@ -517,7 +324,7 @@ func site(t:Model.Team,k:String,c:Vector2i,paths:bool)->String:
 	var allowed=at.distance_squared_to(t.base)<pow(690+76*t.level,2)
 	if not allowed:
 		for b in t.buildings:
-			if b.build<1 or b.kind not in ["beacon","outpost","guard","wall"]:continue
+			if b.build<1 or b.kind not in ["beacon","outpost","guard"]:continue
 			if at.distance_squared_to(b.p)<pow(448 if b.kind=="outpost" else 290,2):
 				allowed=true
 				break

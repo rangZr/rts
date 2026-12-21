@@ -24,17 +24,12 @@ func execute(order):
 		"landmark":
 			reason=resolve_action(t,k,null if p.get("auto_site",false) else Vector2i(x,y))
 			code=&"landmark_unavailable"
-		"wall":
-			var cells=p.ids
-			reason=state.construction.build_wall(t,state.construction.wall_tiles(Vector2i(cells[0],cells[1]),Vector2i(cells[2],cells[3])))
-			code=&"invalid_wall"
 		"squad":
 			reason=state.movement.receive(t,k,p.ids,x,y)
 			code=&"invalid_target"
 		_:
 			reason=execute_action(t,k,x,y)
 			if k=="cancel_train":code=&"invalid_queue_index"
-			if k=="recruit":code=&"retired_command"
 	return order.result() if reason=="" else order.result(code,reason)
 
 func execute_action(t:Model.Team,k:String,x:int,y:int)->String:
@@ -47,13 +42,6 @@ func execute_action(t:Model.Team,k:String,x:int,y:int)->String:
 		"rally":return resolve_action(t,k,Vector2(x,y))
 		"cancel_train":return state.production.cancel_training(t,x)
 		"hero1","hero2","hero3":return state.ability.hero_cast(t,int(k.right(1)))
-		"gate","gate_toggle","gate_auto":
-			var wall=state.lookup.get(x)
-			if wall==null or wall.team!=t.id or wall.kind!="wall":return "先选中己方城墙"
-			if k=="gate":return state.construction.make_gate(t,wall)
-			if not wall.gate:return "先选中己方城门"
-			if k=="gate_toggle":state.construction.toggle_gate(t,wall)
-			else:state.construction.toggle_gate_auto(t,wall)
 		"worker_auto_toggle","focus_next":
 			if t.race not in [0,2]:return "当前种族不适用"
 			if k=="worker_auto_toggle":
@@ -108,5 +96,5 @@ func resolve_action(t:Model.Team,k:String,target=null)->String:
 	else:return "尚未学会"
 	# Charge the price quoted before the level changes.
 	for j in cost.size():t.res[j]-=cost[j]
-	if t.id==state.viewer:state.audio("coin" if k in R.TROOPS+["recruit","trade"] else "select")
+	if t.id==state.viewer:state.audio("coin" if k in R.TROOPS or k=="trade" else "select")
 	return ""

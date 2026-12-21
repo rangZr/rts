@@ -5,6 +5,7 @@ const R=preload("res://game/rules.gd")
 var peers=[]
 var games=[]
 var failures=0
+var rejected=[{}, {}, {}, {}]
 
 func _initialize():
 	run.call_deferred()
@@ -23,6 +24,13 @@ func pump():
 			quit(1)
 			return false
 	return true
+
+func record(command,result,ai,seat):
+	if ai:return
+	var key=String(command.command_id)
+	if key in ["wall~-2~-1~1~-1","gate_toggle","recruit"]:
+		var expected=&"invalid_group" if key.contains("~") else &"unknown_content"
+		if result.code==expected:rejected[seat][[command.player_slot,key]]=true
 
 func run():
 	var host=Room.new()
@@ -54,6 +62,11 @@ func run():
 		g.humans=a.mask
 		games.append(g)
 		a.status="playing"
+		# Send obsolete tokens over TCP, followed in the same batch by a valid command.
+		g.session.resolved.connect(record.bind(a.slot))
+		a.issue("wall~-2~-1~1~-1")
+		a.issue("gate_toggle",g.teams[a.slot].buildings[0].id)
+		a.issue("recruit")
 		a.issue("party",-1)
 		var team=g.teams[a.slot]
 		if g.meadow:
@@ -62,9 +75,6 @@ func run():
 			a.issue("~".join(squad),g.posts[a.slot].id,0)
 		var c=R.adapt(a.slot,Vector2i(6,-2))
 		a.issue("bolt",c.x,c.y)
-		# Wanderer recruitment was removed.  Verify the public command is rejected
-		# while the land-only session continues.
-		check(g.session.order(team.id,"recruit",0,0,true).text!="","recruit command rejected")
 	# Exercise different player actions, one client dropping and an AI takeover.
 	for n in 5800:
 		if n==100:
@@ -80,6 +90,8 @@ func run():
 		for i in peers.size():peers[i].advance(games[i])
 		if games[0].winner>=0 and games[1].winner>=0 and games[2].winner>=0:break
 		if n%14==0:await process_frame
+	for seat in peers.size():
+		check(rejected[seat].size()==12,"all 12 removed commands rejected on peer "+str(seat))
 	check(host.mask==7,"disconnected seat taken over")
 	check(games.all(func(g):return g.map_index==0),"all peers use the only land map")
 	check(games.all(func(g):return g.meadow),"all peers use land simulation")

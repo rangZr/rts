@@ -46,7 +46,7 @@ func _initialize():
 		for landmark in Catalog.groups.landmarks:
 			inspect(landmark.id,landmark.visual_id,Visuals.building_sheet(landmark.id,team).trim_prefix(prefix),prefix)
 		for building in Catalog.groups.buildings:
-			if building.id in ["wall","farm"]:continue # drawn procedurally
+			if building.procedural:continue
 			inspect(building.id,prefix+building.visual_id,Visuals.building_sheet(building.id,team))
 		for race in 4:
 			var kind=["human","elf","orc","undead"][race]

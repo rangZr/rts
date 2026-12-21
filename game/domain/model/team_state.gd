@@ -1,7 +1,6 @@
 @tool
 class_name TeamState
 extends RefCounted
-const SiteStateType=preload("site_state.gd")
 const ResearchJobType=preload("research_job.gd")
 const CastStateType=preload("cast_state.gd")
 const UnitStateType=preload("unit_state.gd")
@@ -30,7 +29,6 @@ var age: int
 var mana: float
 var income: float
 var arrows: float
-var minion_time: float
 var heal: float
 var bonus: float
 var ai_timer: float
@@ -51,7 +49,6 @@ var res: Array
 var people: Array
 var buildings: Array
 var objects: Array
-var wanderers: Array
 var threats: Array
 var sources: Array
 var trains: Array
@@ -72,7 +69,6 @@ var hero_cool: Dictionary
 var landmarks: Dictionary
 var landmark_choice: Dictionary
 var route: AStarGrid2D
-var recruit: SiteStateType
 var garrison: RefCounted
 var lord: UnitStateType
 var research: ResearchJobType

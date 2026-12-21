@@ -16,11 +16,11 @@ func _initialize():
 	verify(g.map_index==0 and g.meadow,"map parameter is forced to land")
 	var t=g.teams[0]
 	t.worker_auto=false
-	verify(t.wanderers.is_empty(),"no opening wanderers")
+	verify(not ("wanderers" in t) and not ("recruit" in t) and not ("minion_time" in t),"no opening wanderers")
 	var start_food=t.res[3]
 	for i in 240:g.step()
 	verify(t.res[3]>=start_food,"food is not periodically consumed")
-	verify(t.wanderers.is_empty(),"no delayed wanderer spawn")
+	verify(not g.setup.has_method("add_wanderer") and not (t.people+t.objects+g.lookup.values()).any(func(obj):return obj.kind=="wanderer"),"no delayed wanderer spawn")
 	verify(not g.shots.any(func(s):return s.kind=="arrow"),"town hall does not fire boss arrows")
 	verify(g.winner>=0 or g.boss>0,"simulation remains valid")
 	var before=g.fingerprint()

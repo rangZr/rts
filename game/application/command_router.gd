@@ -7,7 +7,7 @@ const Command=preload("battle_command.gd")
 const Result=preload("command_result.gd")
 const SQUAD=["march","attack","follow","capture","boss","stance","hold","rallycamp"]
 const ACTIONS=["move","go","party","rally","cancel_train","crown","trade","repair",
-	"gate","gate_auto","gate_toggle","worker_auto_toggle","focus_next","recruit",
+	"worker_auto_toggle","focus_next",
 	"hero1","hero2","hero3","meteor","thunder","verdict","soulmist"]
 
 func validate(state, command: Command, expected: int, ai: bool) -> Result:
@@ -31,17 +31,15 @@ func validate(state, command: Command, expected: int, ai: bool) -> Result:
 	if id.contains("~"):
 		var bits=id.split("~")
 		id=bits[0]
-		if (id=="wall" and bits.size()!=5) or (id!="wall" and (id not in SQUAD or bits.size()>65)):
+		if id not in SQUAD or bits.size()>65:
 			return Result.new(&"invalid_group","无效指令")
 		var ids=[]
 		for i in range(1,bits.size()):
 			if not bits[i].is_valid_int() or bits[i].length()>8:
 				return Result.new(&"invalid_group","无效指令")
 			ids.append(int(bits[i]))
-		if id=="wall" and (absi(ids[0]-ids[2])>=128 or absi(ids[1]-ids[3])>=128):
-			return Result.new(&"invalid_group","无效城墙指令")
 		p.ids=ids
-		p.category="wall" if id=="wall" else "squad"
+		p.category="squad"
 	elif id in ACTIONS:
 		p.category="action"
 	else:
@@ -49,7 +47,7 @@ func validate(state, command: Command, expected: int, ai: bool) -> Result:
 		var unit=Catalog.get_unit_def(id)
 		if unit!=null and unit.playable:
 			p.category="training"
-		elif Catalog.get_building_def(id)!=null and id not in ["hall","wall"]:
+		elif Catalog.get_building_def(id)!=null and id!="hall":
 			p.category="building"
 		elif Catalog.get_landmark_def(id)!=null:
 			p.category="landmark"

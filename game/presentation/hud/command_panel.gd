@@ -44,10 +44,7 @@ static func bottom(hud):
 	if not contextual_selection:
 		for i in tab_count:
 			hud._btn(Rect2(204+145*i,550,137,30),"tab"+str(i),Paint.R.LABELS[i]+"  "+tab_hotkeys[i],hud.app.current_tab==i and hud.app.command_expanded,15)
-	# Walls remain in the simulation compatibility layer, but they are removed
-	# from the player-facing command HUD.  This guard also keeps an old save or
-	# a network packet from reopening the retired wall panel.
-	var contextual_building=hud.app.selected!=null and (hud.app.selected.has_hp) and hud.app.selected.kind!="lord" and hud.app.selected.kind!="wall"
+	var contextual_building=hud.app.selected!=null and (hud.app.selected.has_hp) and hud.app.selected.kind!="lord"
 	if contextual_building:
 		hud._building_info_right()
 	elif not lord_context:
@@ -98,9 +95,6 @@ static func bottom(hud):
 		hud._btn(Rect2(826,654,90,41),"to_boss",Zh.ATTACK_BOSS,false,14)
 		hud._btn(Rect2(922,654,90,41),"next_post",Zh.NEAREST_POST,false,14)
 	if hud.app.placement!="" or hud.app.flag_mode:
-		# Wall placement is retired from the UI.  Keep the simulation command
-		# available for compatibility tests, while never drawing its old hint.
-		if hud.app.placement=="wall":return
 		var text=Zh.PLACE_RALLY if hud.app.flag_mode else (Zh.BUILD+Paint.R.NAME[hud.app.placement]+Zh.PLACE_BUILDING)
 		if hud.app.placement!="" and not hud.blocked(hud.app.mouse) and hud.app.site_issue!="":
 			text=hud.app.site_issue+Zh.RIGHT_CANCEL

@@ -11,9 +11,9 @@ $engine = if ($env:GODOT_BIN) { $env:GODOT_BIN } else { 'godot' }
 & $engine --headless --path . --script tools/benchmark.gd
 ```
 
-每项须返回 0。全量测试递归发现 tests 下每个 gd 脚本，分别启动引擎，完整输出保存在 artifacts/test-results.json。异常或超时单独留档。Golden 只读 tests/golden/v060.json，实际值写入 artifacts/golden-actual.json。禁止按当前结果更新基准。先比较随机数、系统调用顺序、对象排序、命令与 tick、数值类型。
+每项须返回 0。全量测试递归发现 tests 下每个 gd 脚本，分别启动引擎，完整输出保存在 artifacts/test-results.json。异常或超时单独留档。Golden 校验两份只读基准的 SHA-256。模拟和终局的 12 个检查点取自 tests/golden/v060.json，经济场景的 5 个检查点取自移除前已冻结的 tests/golden/economy_land.json。实际值写入 artifacts/golden-actual.json。禁止按当前结果更新基准。先比较随机数、系统调用顺序、对象排序、命令与 tick、数值类型。
 
-基准使用 9911、4 队、1000 个固定步长。一轮热身，七轮计时，取中位数，排除建图和序列化。P7 和 P8 需要低于 P0 的 105%。模拟顺序保持据点、潮汐、分离、视野、怪物、空间索引、四队、投射物。
+基准使用 9911、4 队、1000 个固定步长。一轮热身，七轮计时，取中位数，排除建图和序列化。从 P7 起，中位耗时上限为 P0 的 105%。模拟顺序保持据点、潮汐、分离、视野、怪物、空间索引、四队、投射物。
 
 ## 迁移顺序
 
@@ -31,6 +31,6 @@ P0 建立基线。P1 先打通人类长枪兵。P2 统一命令。P3 按经济�
 | [基础设施](../../game/infrastructure/README.md) | net、audio、storage |
 | tests/ | unit、integration、flows、golden、architecture 与原有顶层场景用例 |
 
-每阶段的文件清单、命令、退出码和失败复测记录保存在同目录 P0 至 P8 报告内。通过 [基线](baseline.md) 和 [兼容登记](migration.md) 核实回滚点与旧协议边界。
+每阶段的文件清单、命令、退出码和失败复测记录保存在同目录 P0 至 P8 报告和 [R1 移除验收](R1.md) 内。通过 [基线](baseline.md) 和 [兼容登记](migration.md) 核实回滚点与旧协议边界。
 
-双进程测试由 PowerShell 同时管理房主和客户端。当前仅验证本机 TCP 回环。无头环境不截图、不加载音频。需要复验历史时运行 `python tools/verify_golden_history.py`，它在 artifacts 的独立临时目录中读取 Git 原版并比对基准，不写参考文件。
+双进程测试由 PowerShell 同时管理房主和客户端。当前仅验证本机 TCP 回环。无头环境不截图、不加载音频。需要复验历史时运行 `python tools/verify_golden_history.py`，它在 artifacts 的独立临时目录中读取 Git 原版并复算含筑墙命令的 17 个检查点及无墙经济场景的 5 个检查点。追加 --compare-live 还会将三个模式、四个种族分别与当前模拟对照，逐 tick 核对随机状态与指纹，每 25 tick 比较完整快照。此工具需要原版、P0 和 P8 的 Git 对象，不会覆盖参考文件。

@@ -112,7 +112,6 @@ static func card(hud,k:String,r:Rect2,key:String,action:bool,title:String=""):
 static func tooltip(hud):
 	if hud.hover_age<0.30 or hud.hover=="" or not hud.app.tooltips:return
 	var k=hud.hover
-	if k in ["wall","gate","gate_toggle","gate_auto"]:return
 	var title=""
 	var detail=""
 	var extra=""

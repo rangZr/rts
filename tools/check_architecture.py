@@ -17,6 +17,12 @@ LAYERS = {
     "infrastructure": ("infrastructure/", "application/", "app/"),
 }
 SOURCE = re.compile(r"""(?:\b(?:preload|load)\s*\(\s*|\bextends\s+)["']([^"']+\.gd)["']""")
+# Check both strings (catalog IDs and commands) and identifiers (state and methods).
+# Underscores delimit tokens, but the shieldguard skill "shieldwall" is unrelated.
+REMOVED_FEATURE = re.compile(
+    r"(?<![a-z0-9])(?:walls?|gates?|wanderers?|recruit|minion_time|passage_until|occupied_all)"
+    r"(?![a-z0-9])|城墙|城门|墙段|墙体|流民", re.I
+)
 TREE = r"\b(?:get_tree\s*\(|Input\b|DisplayServer\b|InputEvent\w*\b)"
 VIEW = r"\b(?:Node2D|CanvasItem|Control|HUD|draw_\w+)\b"
 # Match only the assignment target or a mutating receiver, including nested indexing.
@@ -73,6 +79,9 @@ def violations(path, source):
     if layer == "application":
         checks.append((r"game/(?:presentation|infrastructure|app)/", "application dependency"))
     for line_no, line in enumerate(source.splitlines(), 1):
+        live = TOKEN.sub(lambda m: "" if m[0].startswith("#") else m[0], line)
+        if REMOVED_FEATURE.search(live) or (path == "domain/model/building_state.gd" and re.search(r"\bvar\s+open\b", live)):
+            yield f"{path}:{line_no}: removed wall, gate or wanderer feature"
         code = code_line(line)
         for name in SOURCE.findall(code):
             target = (posixpath.normpath(name[6:]) if name.startswith("res://")
@@ -107,6 +116,19 @@ def self_test():
         ("presentation/hud/cards.gd", 'const C=preload("res://game/content/catalog.gd")', True),
         ("rules.gd", "const HUMAN_V2_KEYS=[]", True),
         ("app/menu.gd", "session.order(slot,id)", False),
+        ("domain/model/building_state.gd", "var open: bool", True),
+        ("domain/model/team_state.gd", "var wanderers: Array", True),
+        ("domain/movement.gd", "if b.passage_until > 0: return", True),
+        ("domain/setup.gd", "t.minion_time -= dt", True),
+        ("domain/construction.gd", "func build_wall():", True),
+        ("domain/turn.gd", "update_gates(t)", True),
+        ("app/action.gd", 'session.order(0,"wall~1~2~3~4")', True),
+        ("application/command_router.gd", 'var a=["gate_auto","gate_toggle"]', True),
+        ("content/data/x.gd", 'const ROWS=[{"id":"wall"}]', True),
+        ("content/text/x.gd", 'const TITLE="附近的流民"', True),
+        ("presentation/panel.gd", "order('recruit')", True),
+        ("content/data/units/x.gd", 'const ID="shieldwall"', False),
+        ("domain/nav.gd", "var open=[] # old gate", False),
     ]
     for path, line, expected in examples:
         if bool(list(violations(path, line))) != expected:
@@ -117,8 +139,8 @@ def compatibility_issues(files):
     manifest = ROOT / "docs/architecture/compatibility.json"
     registered = json.loads(manifest.read_text(encoding="utf-8"))
     keys = {entry["id"] for entry in registered}
-    if len(keys) != len(registered) or not {"tide4", "research", "map", "wall", "recruit"} <= keys:
-        yield "Missing or duplicate compatibility inventory"
+    if len(keys) != len(registered) or keys != {"tide4", "research", "map"}:
+        yield "Missing, unreviewed or duplicate compatibility inventory"
     for entry in registered:
         if not entry["reason"].strip() or not entry["remove_when"].strip():
             yield f"Missing retirement criteria for {entry['id']}"

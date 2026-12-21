@@ -8,7 +8,6 @@ const ROWS := [
 	{"id":"wood","name":"伐木场","description":"木材资源点。农民从附近树林采集木材并在这里存放。","hp":180,"footprint":[2,1],"age":1,"visual_id":"house3","cost":[6,6,0,0],"deck_order":[2,-1],"procedural":false},
 	{"id":"mine","name":"矿场","description":"矿石资源点。农民从附近矿脉采集矿石并在这里存放。","hp":180,"footprint":[2,1],"age":1,"visual_id":"house2","cost":[7,10,0,0],"deck_order":[3,-1],"procedural":false},
 	{"id":"mill","name":"磨坊","description":"食物资源点。附近农田每分钟额外产出粮食。","hp":180,"footprint":[2,1],"age":1,"visual_id":"house1","cost":[8,12,0,0],"deck_order":[4,-1],"procedural":false},
-	{"id":"wall","name":"城墙","description":"由农民逐格修建，完工后阻拦来袭潮怪并吸收伤害。按住 Shift 可连续建造。","hp":295,"footprint":[1,1],"age":1,"visual_id":"wall","cost":[0,3,1,0],"deck_order":[-1,-1],"procedural":true},
 	{"id":"camp","name":"兵营","description":"在练兵栏将居民训练为士兵。每座兵营可同时训练一人。","hp":260,"footprint":[2,2],"age":1,"visual_id":"barracks","cost":[12,16,2,0],"deck_order":[-1,0],"procedural":false},
 	{"id":"market","name":"市场","description":"商人在市场与主城间运货，赚取金币。可用木材换取金币。","hp":180,"footprint":[2,1],"age":2,"visual_id":"archery","cost":[12,14,3,0],"deck_order":[5,-1],"procedural":false},
 	{"id":"guard","name":"守卫塔","description":"攻击附近入侵者。守军反击也会扣除巨兽生命。","hp":275,"footprint":[1,1],"age":1,"visual_id":"tower","cost":[8,12,6,0],"deck_order":[-1,1],"procedural":false},

@@ -183,7 +183,6 @@ func damage_building(t:Model.Team,b:Model.Building,dmg:int):
 			t.occupied.erase(q)
 			if state.meadow:
 				state.field.paths.set_solid(state.absolute(t.id,q),false)
-				state.occupied_all.erase(state.absolute(t.id,q))
 	for u in t.people:
 		if u.kind=="worker" and u.site!=null and u.site.id==b.id and not u.locked:
 			if u.cargo<0:u.task="idle"
@@ -253,7 +252,6 @@ func init_unit(u:Model.Unit):
 	u.scan=0.0
 	u.follow_speed=0.0
 	u.dust=0.0
-	u.gate=0.0
 	if u.kind=="lord":
 		u.max=Content.hero_for(u.race).stats[0]
 		u.hp=u.max
@@ -341,9 +339,6 @@ func hit(v:Model.Vital,amount:int,source:int):
 		v.path.clear()
 		v.cmd="idle"
 		v.foe=0
-		if t.recruit!=null:
-			t.res[0]+=6
-			t.recruit=null
 		if v.team==g.viewer:g.notice("领主负伤 · %.0f 秒后在主城返回"%v.revive,t.id)
 	else:
 		if v.kind!="worker":t.army-=1

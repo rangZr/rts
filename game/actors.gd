@@ -72,8 +72,6 @@ func _draw():
 			if u.away or u.safe or not view.has_point(u.p):continue
 			if t.id!=game.viewer and not game.vision(u.p):continue
 			if detail or u.kind!="worker":list.append([u.p.y,2,u,t])
-		for w in t.wanderers:
-			if detail and view.has_point(w.p) and game.vision(w.p):list.append([w.p.y,3,w,t])
 		for m in t.threats:
 			if view.has_point(m.p) and game.vision(m.p):list.append([m.p.y,4,m,t])
 		if t.flagged and game.vision(t.flag):BuildingRenderer.flag(self,t.flag,t.id,1.0)
@@ -107,7 +105,6 @@ func _draw():
 			2:
 				if detail:UnitRenderer.person(self,t,obj)
 				else:gem(obj.p,5.0/zoom,R.TINT[t.id])
-			3:UnitRenderer.wanderer(self,t,obj)
 			4:FxRenderer.monster(self,obj)
 			5:BuildingRenderer.landmark(self,obj)
 	for t in game.teams:

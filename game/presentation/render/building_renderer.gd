@@ -140,13 +140,6 @@ static func building(canvas,t:Model.Team,b:Model.Building):
 	if k=="farm":
 		field(canvas,p,b.field)
 		h=86
-	elif k=="wall":
-		var col=Color("605451")
-		if b.gate:
-			gate_piece(canvas,t,b,p,id)
-		else:
-			wall_piece(canvas,t,b,p,col)
-		h=60
 	else:
 		var alpha=1.0
 		var h_pos:Vector2=t.lord.p
@@ -195,89 +188,10 @@ static func building(canvas,t:Model.Team,b:Model.Building):
 			var q=p+Vector2(17,8)
 			for n in range(3):canvas.draw_circle(q,12+n*6,Color(1,0.72,0.24,0.095*canvas.night_blend))
 			canvas.box(q.x-2,q.y-5,6,8,Color("ffe285"))
-	if b.hp<b.max and k!="wall" and b.hp<b.max*0.4:
+	if b.hp<b.max*0.4:
 		canvas.anim("world/fire_01",p+Vector2(10,-48),Vector2(64,64),int(canvas.time*12),1.0)
 	if b.hp<b.max or (canvas.observed!=null and b.id==canvas.observed.id):
 		canvas.gauge(Rect2(p.x-36,p.y-h,72,8),float(b.hp)/b.max,Palette.R.TINT[id])
-
-static func wall_at(canvas,t:Model.Team,b:Model.Building,delta:Vector2i):
-	var n=t.occupied.get(b.tile+delta)
-	if n!=null and n.kind=="wall":return n
-	return null
-
-static func wall_piece(canvas,t:Model.Team,b:Model.Building,p:Vector2,col:Color):
-	var left=wall_at(canvas,t,b,Vector2i.LEFT)!=null
-	var right=wall_at(canvas,t,b,Vector2i.RIGHT)!=null
-	var up=wall_at(canvas,t,b,Vector2i.UP)!=null
-	var down=wall_at(canvas,t,b,Vector2i.DOWN)!=null
-	var progress=clampf(float(b.build),0.0,1.0)
-	var alpha=0.38+progress*0.62
-	var left_edge=-32.0 if left else -28.0
-	var right_edge=32.0 if right else 28.0
-	var top_edge=-32.0 if up else -27.0
-	var bottom_edge=32.0 if down else 27.0
-	var body=Rect2(p.x+left_edge,p.y+top_edge,right_edge-left_edge,bottom_edge-top_edge)
-	canvas.draw_rect(body.grow(3),Color(Palette.INK,alpha))
-	canvas.draw_rect(body,Color("879695",alpha))
-	# Shared stone courses remove the seam between vertically adjacent cells.
-	for row in 3:
-		var y=top_edge+row*18.0
-		var hgt=minf(17.0,bottom_edge-y)
-		if hgt>0:
-			canvas.draw_rect(Rect2(p.x+left_edge+2,p.y+y,right_edge-left_edge-4,hgt),Color("9aa2a2" if row%2==0 else "7e8b8b",alpha))
-			if row>0:canvas.draw_line(Vector2(p.x+left_edge+2,p.y+y),Vector2(p.x+right_edge-2,p.y+y),Color("4f6264",alpha*0.78),2)
-	# End caps only appear at the end of a run. This keeps vertical runs joined.
-	if not up:
-		canvas.box(p.x-24,p.y-38,16,12,Color(col,alpha)); canvas.box(p.x-22,p.y-36,12,7,Color("c7cec1",alpha))
-		canvas.box(p.x+8,p.y-38,16,12,Color(col,alpha)); canvas.box(p.x+10,p.y-36,12,7,Color("c7cec1",alpha))
-	if not down:
-		canvas.box(p.x-24,p.y+26,16,12,Color(col,alpha)); canvas.box(p.x-22,p.y+28,12,7,Color("c7cec1",alpha))
-		canvas.box(p.x+8,p.y+26,16,12,Color(col,alpha)); canvas.box(p.x+10,p.y+28,12,7,Color("c7cec1",alpha))
-	if not left:canvas.box(p.x-34,p.y-9,8,18,Color(col,alpha))
-	if not right:canvas.box(p.x+26,p.y-9,8,18,Color(col,alpha))
-	if progress<1.0:
-		# Timber braces and a muted ghost fill clearly communicate construction.
-		canvas.box(p.x-25,p.y-2,50,5,Color("a55938",0.80))
-		canvas.draw_line(Vector2(p.x-22,p.y-24),Vector2(p.x+22,p.y+22),Color("d3945c",0.76),3)
-		canvas.draw_line(Vector2(p.x+22,p.y-24),Vector2(p.x-22,p.y+22),Color("d3945c",0.76),3)
-
-static func gate_piece(canvas,t:Model.Team,b:Model.Building,p:Vector2,id:int):
-	var left=wall_at(canvas,t,b,Vector2i.LEFT)!=null
-	var right=wall_at(canvas,t,b,Vector2i.RIGHT)!=null
-	var up=wall_at(canvas,t,b,Vector2i.UP)!=null
-	var down=wall_at(canvas,t,b,Vector2i.DOWN)!=null
-	var progress=clampf(float(b.build),0.0,1.0)
-	var alpha=0.45+progress*0.55
-	# Gate uses the same cool-gray masonry and crenellations as the wall.
-	var top=-32.0 if up else -28.0
-	var bottom=32.0 if down else 28.0
-	var left_edge=-32.0 if left else -30.0
-	var right_edge=32.0 if right else 30.0
-	canvas.draw_rect(Rect2(p.x+left_edge,p.y+top,right_edge-left_edge,bottom-top).grow(3),Color(Palette.INK,alpha))
-	canvas.box(p.x-27,p.y+top+2,15,bottom-top-4,Color("879695",alpha))
-	canvas.box(p.x+12,p.y+top+2,15,bottom-top-4,Color("879695",alpha))
-	for y in range(int(top)+8,int(bottom)-4,16):
-		canvas.box(p.x-26,p.y+y,13,3,Color("c7cec1",alpha))
-		canvas.box(p.x+13,p.y+y,13,3,Color("c7cec1",alpha))
-	canvas.box(p.x-13,p.y+top+3,26,7,Color("9aa2a2",alpha))
-	# Match wall end-cap rules so a gate can be inserted into any point of a
-	# dragged run without breaking the vertical or horizontal connection.
-	if not left:canvas.box(p.x-34,p.y-9,8,18,Color("605451",alpha))
-	if not right:canvas.box(p.x+26,p.y-9,8,18,Color("605451",alpha))
-	if not up:
-		canvas.box(p.x-24,p.y-38,16,12,Color("605451",alpha));canvas.box(p.x-22,p.y-36,12,7,Color("c7cec1",alpha))
-	if not down:
-		canvas.box(p.x-24,p.y+26,16,12,Color("605451",alpha));canvas.box(p.x-22,p.y+28,12,7,Color("c7cec1",alpha))
-	if b.open:
-		canvas.box(p.x-22,p.y-18,7,36,Color("a55938",alpha))
-		canvas.box(p.x+15,p.y-18,7,36,Color("a55938",alpha))
-		canvas.box(p.x-22,p.y-18,7,4,Color("d18a51",alpha))
-		canvas.box(p.x+15,p.y-18,7,4,Color("d18a51",alpha))
-	else:
-		canvas.box(p.x-12,p.y-17,24,35,Color("6b4637",alpha))
-		for y in [-11,1,13]:canvas.box(p.x-10,p.y+y,20,4,Color("b16c40",alpha))
-		canvas.box(p.x-2,p.y-15,4,31,Color("553735",alpha))
-	flag(canvas,p+Vector2(0,-38),id,0.45)
 
 static func model(canvas,k:String,id:int,p:Vector2,tint:Color):
 	# Landmark art is optional. Any missing landmark illustration falls back to

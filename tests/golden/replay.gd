@@ -2,6 +2,9 @@ extends SceneTree
 ## Checkpoints only contain stable simulation values. No node or object identities.
 const Game = preload("res://game/match.gd")
 const BASELINE = "res://tests/golden/v060.json"
+const LAND_ECONOMY = "res://tests/golden/economy_land.json"
+const BASELINE_HASH = "85e40f8cba7d29cc5130740f3d67ec751ecf78ea2e0d9588dc54ea143447141e"
+const LAND_HASH = "beb8941a8f618c2ee13fc9a5f06a341a0392fd71631a3884b8307090ac90a974"
 const CHECKPOINTS = [1, 30, 101, 241, 500, 1000, 2000, 4000]
 
 func digest(values: Array) -> String:
@@ -26,8 +29,11 @@ func snapshot(g, commands: Array) -> Dictionary:
 				u.anchor,u.dest,u.path,u.walk,u.stance,u.away,u.cool,u.revive,u.task,u.labor,
 				u.work,u.cargo,u.hurt,u.anim,u.anim_time,u.face,u.next,u.target,u.slot])
 		for b in t.buildings:
+			# The historical snapshot stores four passage fields before rally.
+			# Non-wall buildings always had these values. Keep the wire positions
+			# here only, so the previously recorded building hashes remain usable.
 			buildings.append([b.id,b.team,b.kind,b.tile,b.p,b.hp,b.max,b.build,b.charge,b.repair,
-				b.field,b.builder,b.cool,b.ruin,b.gate,b.open,b.auto_gate,b.passage_until,b.rally])
+				b.field,b.builder,b.cool,b.ruin,false,false,false,0.0,b.rally])
 		var jobs = []
 		for a in t.trains: jobs.append([a.role,a.building_id,a.remain,a.summon])
 		for a in t.train_queue: jobs.append([a.role,a.summon])
@@ -64,13 +70,6 @@ func replay(mode: int, seed_value: int, limit: int) -> Array:
 	if mode==1:
 		g.humans=15
 		orders[0].append_array([[1,"legacy_elf_bow",0,0],[2,"legacy_orc_sword",0,0],[3,"legacy_undead_spear",0,0]])
-		for slot in 4:
-			var t=g.teams[slot]
-			for y in range(-5,5):
-				var tiles=g.construction.wall_tiles(Vector2i(-2,y),Vector2i(1,y))
-				if g.construction.check_wall(t,tiles)=="":
-					orders[0].append([slot,"wall~-2~%d~1~%d"%[y,y],0,0])
-					break
 	for i in limit:
 		for order in orders.get(i,[]):
 			var reason=g.session.order(order[0],order[1],order[2],order[3]).text
@@ -91,14 +90,19 @@ func _initialize():
 		printerr("FAIL no terminal winner")
 		quit(1)
 		return
-	if not FileAccess.file_exists(BASELINE):
-		printerr("FAIL missing reference ",BASELINE)
+	# Both references were frozen before the removal. Never write either file.
+	if FileAccess.get_sha256(BASELINE)!=BASELINE_HASH or FileAccess.get_sha256(LAND_ECONOMY)!=LAND_HASH:
+		printerr("FAIL missing or changed Golden reference")
 		quit(1)
 		return
-	var expected = JSON.parse_string(FileAccess.get_file_as_string(BASELINE))
+	var original = JSON.parse_string(FileAccess.get_file_as_string(BASELINE))
+	var land = JSON.parse_string(FileAccess.get_file_as_string(LAND_ECONOMY))
+	var expected = {"simulation":original.simulation,"finale":original.finale,"economy":land}
 	if actual!=expected:
 		for scenario in actual:
 			var saved=expected.get(scenario,[])
+			if saved.size()!=actual[scenario].size():
+				printerr("FAIL ",scenario," checkpoint count ",actual[scenario].size()," expected ",saved.size())
 			for i in actual[scenario].size():
 				var point=actual[scenario][i]
 				for key in point:
@@ -106,5 +110,6 @@ func _initialize():
 						printerr("FAIL ",scenario," tick ",point.tick," ",key," ",point[key])
 		quit(1)
 		return
+	print("Matched v060 simulation + finale ",original.simulation.size()+original.finale.size(),", economy_land ",land.size())
 	print("GOLDEN ",encoded.sha256_text()," terminal ",actual.finale.back().tick," winner ",actual.finale.back().winner)
 	quit(0)

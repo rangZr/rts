@@ -4,7 +4,6 @@ const Paint=preload("res://game/presentation/theme/palette.gd")
 
 static func selection(hud):
 	var o=hud.app.selected
-	if o!=null and o.kind=="wall":return
 	var count=hud.app.selection.size()
 	# Lords own the full lower panel. Return before the generic unit row is
 	# drawn, otherwise the old name/status line overlaps the lord identity card.

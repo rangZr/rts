@@ -16,10 +16,6 @@ func cancel():
 	app.last_tile=Vector2i(100,100)
 
 func act(k:String):
-	# Retired TIDE4 construction actions have no interactive tools.
-	if k in ["wall","gate","gate_toggle","gate_auto"]:
-		cancel()
-		return
 	var t=app.world.teams[app.world.viewer]
 	if k.begins_with("hero"):
 		var hero_err=order(k)
@@ -97,11 +93,6 @@ func click_world():
 				guardian_post=candidate
 				break
 		if guardian_post!=null:found=guardian_post
-	# Retired wall entities stay in the simulation compatibility layer, but can
-	# no longer become a visible or interactive player selection.
-	if found!=null and found.kind=="wall":
-		app.picking.clear_selection()
-		return
 	if found!=null and found.team==app.world.viewer and (found is Model.Unit) and app.world.combat.can_select(found):
 		var list=[found]
 		app.picking.choose(list,app.add_pick,true)
@@ -147,10 +138,7 @@ func context(p:Vector2,from_map:=false):
 		var s=app.world.field.closest_post(p,310)
 		if s!=null:nearby=s
 	if app.selection.is_empty():
-		if nearby!=null and nearby.kind=="wanderer":
-			var err=order("recruit",nearby.id)
-			if err!="":app.flow.problem(err)
-		elif nearby!=null and (nearby is Model.Objective):
+		if nearby!=null and (nearby is Model.Objective):
 			app.selected=nearby
 			app.context_ui=true
 			app.flow.problem("选择士兵后点击据点执行占领")

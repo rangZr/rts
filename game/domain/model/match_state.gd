@@ -25,7 +25,6 @@ var field
 var lookup={}
 var posts=[]
 var bases=[]
-var occupied_all={}
 var map_index:=0
 var seed_value:=0
 var player_race:=0

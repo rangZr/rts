@@ -4,4 +4,6 @@
 
 增加图集时同步核对 visuals.gd 和 artifacts/fallback-assets.json。执行 python tools/check_content.py，检查缺项、重复、四向帧、透明通道、替代资源与过期记录。
 
+当前有 13 种常规建筑定义，包含初始大厅。建筑的 procedural 属性指示是否使用程序绘制。名单和预览都从目录查询。
+
 [工程验收与回滚](../../docs/architecture/README.md)

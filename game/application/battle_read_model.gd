@@ -78,7 +78,7 @@ func _init(state, screen: Dictionary={}):
 	ui.selected=lookup.get(ui.get("selected_id",0))
 	var home=state.teams[viewer]
 	var ids=Catalog.roster(home.race)
-	ids.append_array(["thunder","meteor","verdict","soulmist","rally","trade","repair","crown","recruit"])
+	ids.append_array(["thunder","meteor","verdict","soulmist","rally","trade","repair","crown"])
 	for key in ui.get("cards",[]):ids.append(key)
 	for key in R.TIP:
 		if key not in ids:ids.append(key)

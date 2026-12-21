@@ -4,7 +4,6 @@ const Paint=preload("res://game/presentation/theme/palette.gd")
 
 static func building_info_right(hud):
 	var o=hud.app.selected
-	if o.kind=="wall":return
 	var unit_def=hud.game.unit_info(str((o.content_id if o.is_unit else "")))
 	var is_unit=unit_def!=null or ((o.is_unit) and o.kind not in ["lord","worker"])
 	var title=hud.game.unit_label(hud.home,str((o.content_id if o.is_unit else o.kind))) if is_unit else Paint.R.NAME.get(o.kind,o.kind)

@@ -60,7 +60,6 @@ func settle(i:int):
 	t.occupied={}
 	t.count={}
 	t.objects=[]
-	t.wanderers=[]
 	t.threats=[]
 	t.cool={}
 	t.income=0.0
@@ -71,7 +70,6 @@ func settle(i:int):
 	t.party=5
 	t.route=AStarGrid2D.new()
 	t.sources=[]
-	t.recruit=null
 	t.lord=null
 	t.trains=[]
 	t.arrows=float(3.4+i*0.54)
@@ -80,7 +78,6 @@ func settle(i:int):
 	t.best=0
 	t.kills=0
 	t.jobs_done=0
-	t.minion_time=8.0
 	t.garrison=null
 	t.surge=0
 	t.heal=8.0
@@ -182,7 +179,6 @@ func settle(i:int):
 	if state.mode==2:
 		state.spawn.unit(t,Content.unit_for(t.race,"mage").id,t.flag+Vector2(0,50))
 		state.spawn.unit(t,Content.unit_for(t.race,"bow").id,t.flag-Vector2(48,0))
-	# No free wanderers are placed in the opening formation or spawned later.
 	state.movement.assign_formation(t)
 
 func fill_fringe(t:Model.Team):
@@ -215,12 +211,3 @@ func object(t:Model.Team,c:Vector2i,k:String,style:int)->Model.Site:
 	t.occupied[c]=obj
 	t.objects.append(obj)
 	return obj
-
-func add_wanderer(t:Model.Team,p:Vector2):
-	var state=_owner.get_ref()
-	var wanderer:=Model.Site.new()
-	wanderer.p=p
-	wanderer.kind="wanderer"
-	wanderer.team=t.id
-	wanderer.id=state.new_id()
-	t.wanderers.append(wanderer)

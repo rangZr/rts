@@ -26,7 +26,6 @@ var revive: float
 var scan: float
 var follow_speed: float
 var dust: float
-var gate: float
 var walk: bool
 var moving: bool
 var locked: bool

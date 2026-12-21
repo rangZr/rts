@@ -21,27 +21,11 @@ func rebuild_paths(t:Model.Team):
 			go(t,u,u.target)
 	if not walkable(t,state.cell(t.id,t.flag)):
 		t.flag=state.spot(t.id,near_tile(t,state.cell(t.id,t.flag)))
-	for f in t.wanderers:
-		if not walkable(t,state.cell(t.id,f.p)):
-			f.p=state.spot(t.id,near_tile(t,state.cell(t.id,f.p)))
-			if t.recruit!=null and t.recruit.id==f.id:go(t,t.lord,f.p)
-	for b in t.buildings:
-		if b.kind=="wall" and b.gate:
-			state.field.paths.set_solid(state.absolute(t.id,b.tile),not b.open)
 
 func walkable(t:Model.Team,c:Vector2i)->bool:
 	var state=_owner.get_ref()
 	if not state.meadow:return R.ground(c) and not t.occupied.has(c)
-	var q=state.absolute(t.id,c)
-	if not state.field.paths.open_tile(q):return false
-	var occupied=state.occupied_all.get(q)
-	if occupied==null:return true
-	if occupied.kind=="wall":
-		# Unfinished walls are scaffolds and remain passable. A completed
-		# wall blocks everyone, while its own open gate remains usable.
-		if occupied.build<1.0:return true
-		return (occupied is Model.Building and occupied.gate) and occupied.team==t.id
-	return true
+	return state.field.paths.open_tile(state.absolute(t.id,c))
 
 func near_tile(t:Model.Team,c:Vector2i,origin:=Vector2.INF)->Vector2i:
 	var state=_owner.get_ref()
@@ -63,64 +47,20 @@ func near_tile(t:Model.Team,c:Vector2i,origin:=Vector2.INF)->Vector2i:
 
 func get_path(t:Model.Team,from:Vector2i,to:Vector2i)->PackedVector2Array:
 	var state=_owner.get_ref()
-	var sealed=[]
 	if state.meadow:
-		for side in state.teams:
-			for gate in side.buildings:
-				if gate.kind=="wall" and gate.gate and gate.open and gate.team!=t.id:
-					state.field.paths.set_solid(state.absolute(side.id,gate.tile),true)
-					sealed.append(gate)
-	var path:PackedVector2Array=state.field.paths.find(state.absolute(t.id,from),state.absolute(t.id,to)) if state.meadow else t.route.get_point_path(from,to)
-	for gate in sealed:state.field.paths.set_solid(state.absolute(gate.team,gate.tile),false)
-	return path
+		return state.field.paths.find(state.absolute(t.id,from),state.absolute(t.id,to))
+	return t.route.get_point_path(from,to)
 
 func go(t:Model.Team,u:Model.Unit,dest:Vector2):
 	var state=_owner.get_ref()
 	u.target=dest
 	var cur=state.cell(t.id,u.p)
-	var requested_end=state.cell(t.id,dest)
-	var end=requested_end
+	var end=state.cell(t.id,dest)
 	if not walkable(t,cur):cur=near_tile(t,cur)
-	if state.meadow:
-		# A direct order can cross a closed gate even when the navigation graph
-		# finds a longer route around the wall. Detect that segment explicitly so
-		# automatic gates respond to the player's intended path immediately.
-		for gate in t.buildings:
-			if u.kind=="worker" and u.task in ["travel","labor","return"]:continue
-			if gate.kind!="wall" or not gate.gate or gate.open or not gate.auto_gate or gate.build<1.0:continue
-			var closest=Geometry2D.get_closest_point_to_segment(gate.p,u.p,dest)
-			if closest.distance_to(gate.p)<72.0 and u.p.distance_to(dest)>96.0:
-				gate.open=true
-				gate.passage_until=state.elapsed+2.4
-				state.field.paths.set_solid(state.absolute(t.id,gate.tile),false)
-				rebuild_paths(t)
-	# Try the requested destination first. A closed gate makes this path fail,
-	# which is the signal used below to open automatic gates before choosing a
-	# nearby fallback tile for occupied buildings.
-	var path:PackedVector2Array=[]
-	var probe_gate=walkable(t,requested_end)
-	if probe_gate:path=get_path(t,cur,requested_end)
-	if path.is_empty() and state.meadow and probe_gate:
-		# A closed automatic gate can be the only missing edge in an otherwise
-		# valid route. Open candidate gates, rebuild the grid, and try the real
-		# destination again. This makes worker and military pathing reopen a gate
-		# after it has already completed one passage.
-		for gate in t.buildings:
-			if u.kind=="worker" and u.task in ["travel","labor","return"]:continue
-			if gate.kind!="wall" or not gate.gate or gate.open or not gate.auto_gate:continue
-			gate.open=true
-			gate.passage_until=state.elapsed+2.4
-			state.field.paths.set_solid(state.absolute(t.id,gate.tile),false)
-			path=get_path(t,cur,requested_end)
-			if path.is_empty():
-				end=near_tile(t,requested_end,u.p)
-				path=get_path(t,cur,end)
-			if not path.is_empty():break
-	if path.is_empty():
-		if not walkable(t,end):
-			end=near_tile(t,end,u.p)
-			dest=state.spot(t.id,end)
-		path=get_path(t,cur,end)
+	if not walkable(t,end):
+		end=near_tile(t,end,u.p)
+		dest=state.spot(t.id,end)
+	var path=get_path(t,cur,end)
 	if path.size()>1:path.remove_at(0)
 	if path.is_empty():
 		u.path.clear()
@@ -175,31 +115,9 @@ func assign_formation(t:Model.Team):
 		u.next=0
 		n+=1
 
-func lord(t:Model.Team,u:Model.Unit,dt:float):
-	var state=_owner.get_ref()
-	if t.recruit==null:
-		move(t,u,dt)
-		return
-	walk(u,dt,255)
-	if u.p.distance_to(t.recruit.p)<52:
-		var v=state.spawn.unit(t,"worker",t.recruit.p)
-		v.labor=(t.villagers-1)%4
-		t.wanderers.erase(t.recruit)
-		t.recruit=null
-		t.minion_time=12
-		u.anchor=u.p
-		u.cmd="hold"
-		state.emit("coin",u.p,0.8,"",t.id,v.p)
-		if t.id==state.viewer:
-			state.audio("finish")
-			state.notice("流民加入 · 居民 %d 人"%t.villagers,state.viewer)
-
 func direct(t:Model.Team,p:Vector2)->bool:
 	var state=_owner.get_ref()
 	if state.ground(t.id,state.cell(t.id,p)):
-		if t.recruit!=null:
-			t.res[0]+=6
-			t.recruit=null
 		go(t,t.lord,p)
 		state.emit("ring",p,0.4,"",t.id)
 		return true
@@ -270,9 +188,6 @@ func send(t:Model.Team,list:Array,order:String,pos:Vector2,target=null):
 	for i in list.size():
 		var u=list[i]
 		if order=="follow" and target.id==u.id:continue
-		if u.kind=="lord" and t.recruit!=null:
-			t.recruit=null
-			t.res[0]+=6
 		var row=int(i/columns)
 		var width=mini(columns,list.size()-row*columns)
 		var offset=right*(i%columns-(width-1)*0.5)*51.0+forward*((rows-1)*0.5-row)*53.0

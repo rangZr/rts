@@ -10,7 +10,42 @@ func check(ok: bool, label: String):
 		printerr("FAIL ",label)
 		failures+=1
 
+func retired_orders():
+	var local=Game.new(0,7117)
+	var peer=Game.new(0,7117)
+	var control=Game.new(0,7117)
+	var rows=[]
+	var expected=[]
+	var keys=["wall","wall~-2~-1~1~-1","gate","gate_auto","gate_toggle","wanderer","recruit"]
+	for key in keys:
+		var id=local.teams[0].buildings[0].id
+		var ask=Protocol.parse(Protocol.ask(key,id,0))
+		rows.append([0,ask.key,ask.x,ask.y])
+		var code=&"invalid_group" if key.contains("~") else &"unknown_content"
+		expected.append(code)
+		check(local.session.order(0,key,id,0).code==code,"local rejection "+key)
+		check(local.session.ai_order(1,key,id,0).code==code,"AI rejection "+key)
+	check(local.session.next_sequence(0)==keys.size() and local.session.next_sequence(1)==keys.size(),"rejected sequences consumed")
+	rows.append([0,"party",-1,0])
+	expected.append(&"ok")
+	check(local.session.order(0,"party",-1,0).ok and control.session.order(0,"party",-1,0).ok,"valid order after removal")
+	var frame=Protocol.parse(Protocol.step(1,1,-1,rows))
+	check(frame.batch==rows,"TIDE4 retains every position in the batch")
+	var results=peer.session.network_step(frame.mask,Protocol.decode(frame.batch,peer.session))
+	check(results.map(func(r):return r.code)==expected,"LAN rejects retired actions then accepts valid action")
+	check(peer.session.next_sequence(0)==rows.size() and peer.session.next_sequence(0)==local.session.next_sequence(0),"same sequence after frame")
+	local.step()
+	control.step()
+	for step in 200:
+		local.step()
+		control.step()
+		peer.session.network_step(1,[])
+		if step%20==19:
+			check(local.fingerprint()==peer.fingerprint() and local.fingerprint()==control.fingerprint(),"no gameplay effect after "+str(step+1))
+			check(local.rng.state==peer.rng.state and local.rng.state==control.rng.state,"unchanged RNG")
+
 func _initialize():
+	retired_orders()
 	var local=Game.new(0,9012)
 	var peer=Game.new(0,9012)
 	var session=local.session

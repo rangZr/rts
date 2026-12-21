@@ -151,7 +151,6 @@ func can(t:Model.Team,k:String)->String:
 		for j in landmark_bill.size():
 			if t.res[j]<landmark_bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],landmark_bill[j]-t.res[j]]
 		return ""
-	if k=="recruit":return "流民招募已移除"
 	var tech=Content.get_tech_def(k)
 	if t.race==0 and tech!=null and tech.classic:return "人类使用 V2 科技线"
 	if t.cool.get(k,0.0)>0.0:return "冷却还剩 %.1f 秒"%t.cool[k]
@@ -373,7 +372,7 @@ func auto_workers(t:Model.Team,dt:float):
 	var state=_owner.get_ref()
 	if t.race not in [0,2,3]:return
 	if not t.worker_auto:
-		t.worker_pause="自动招募已关闭"
+		t.worker_pause="自动补充居民已关闭"
 		return
 	t.worker_ring_angle=fmod(t.worker_ring_angle+dt*TAU/8.0,TAU)
 	t.worker_ring_flash=maxf(0.0,t.worker_ring_flash-dt)
