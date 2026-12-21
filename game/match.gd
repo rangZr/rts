@@ -9,8 +9,10 @@ const Content=preload("res://game/content/catalog.gd")
 const Visuals=preload("res://game/content/visuals.gd")
 const Session=preload("res://game/application/battle_session.gd")
 const Result=preload("res://game/application/command_result.gd")
-const Production=preload("res://game/domain/systems/production_system.gd")
 var session=Session.new(self)
+var economy=preload("res://game/domain/systems/economy_system.gd").new(self)
+var production=preload("res://game/domain/systems/production_system.gd").new(self)
+var construction=preload("res://game/domain/systems/construction_system.gd").new(self)
 var mode:=0
 var meadow:=true
 var field
@@ -241,7 +243,7 @@ func content_id_for(t:Dictionary,k:String)->String:
 ## lookup in the simulation makes the barracks and academy cards use the same
 ## eight immutable unit definitions as the training queue.
 func roster_for_building(t:Dictionary,building_kind:String)->Array:
-	return Content.roster(t.race,building_kind)
+	return production.roster_for_building(t,building_kind)
 
 func unit_art_key(k:String)->String:
 	return Visuals.unit_sheet(k)
@@ -303,30 +305,7 @@ func guardian_struck(m:Dictionary,dmg:int,team:int):
 	emit("splash",m.p,0.65)
 
 func _make(t:Dictionary,k:String,c:Vector2i,ready:=false)->Dictionary:
-	var sz=R.area(k)
-	var hp=R.base_hp(k)
-	var b={
-		"kind":k,"team":t.id,"id":_new_id(),"tile":c,"p":spot(t.id,c,sz),
-		"hp":hp if ready else int(hp*0.25),"max":hp,"build":1.0 if ready else 0.0,
-		"charge":rng.randf_range(1.4,4.2),"repair":0.0,"field":rng.randf(),"since":elapsed,"builder":0,
-		"cool":0.0,"ruin":0.0,"last_hit":-10.0,"gate":false,"open":false,"auto_gate":false,"passage_until":0.0
-	}
-	b.rally=null
-	lookup[b.id]=b
-	t.buildings.append(b)
-	for x in sz.x:
-		for y in sz.y:
-			var q=c+Vector2i(x,y)
-			t.occupied[q]=b
-			if meadow:
-				var here=absolute(t.id,q)
-				# A wall is a construction site until a worker finishes it.
-				# Other buildings keep their original footprint reservation while
-				# under construction so workers can build safely around them.
-				field.set_solid(here,ready or k!="wall")
-				occupied_all[here]=b
-	if ready:t.count[k]=t.count.get(k,0)+1
-	return b
+	return construction._make(t,k,c,ready)
 
 func unit(t:Dictionary,k:String,p:Vector2)->Dictionary:
 	var content_id:=content_id_for(t,str(k))
@@ -444,31 +423,25 @@ func hero_cast(t:Dictionary,slot:int)->String:
 	return ""
 
 func civilian_cap(t:Dictionary)->int:
-	return 9+count(t,"house")*5+(t.level-1)*3
+	return economy.civilian_cap(t)
 
 func military_cap(t:Dictionary)->int:
-	return 9+count(t,"house")*5+(t.level-1)*3
+	return economy.military_cap(t)
 
 func cap(t:Dictionary)->int:
-	# Compatibility alias for older callers that used the single population cap.
-	return civilian_cap(t)
+	return economy.cap(t)
 
 func count(t:Dictionary,k:String)->int:
-	return t.count.get(k,0)
+	return economy.count(t,k)
 
 func first(t:Dictionary,k:String):
-	for b in t.buildings:
-		if b.kind==k and b.build>=1.0 and b.hp>0:return b
-	return null
+	return economy.first(t,k)
 
 func has_room(t:Dictionary)->bool:
-	return t.villagers<civilian_cap(t)
+	return economy.has_room(t)
 
 func stationed(t:Dictionary)->int:
-	var n=0
-	for u in t.people:
-		if u.kind in R.TROOPS and not u.away and u.hp>0:n+=1
-	return n
+	return economy.stationed(t)
 
 func rebuild_paths(t:Dictionary):
 	var g:AStarGrid2D=t.route
@@ -508,82 +481,16 @@ func walkable(t:Dictionary,c:Vector2i)->bool:
 	return true
 
 func _wall_tiles(a:Vector2i,b:Vector2i)->Array:
-	if absi(b.x-a.x)>=absi(b.y-a.y):b=Vector2i(b.x,a.y)
-	else:b=Vector2i(a.x,b.y)
-	var out=[]
-	var step=Vector2i(signi(b.x-a.x),signi(b.y-a.y))
-	var p=a
-	out.append(p)
-	while p!=b:
-		p+=step
-		out.append(p)
-	return out
+	return construction._wall_tiles(a,b)
 
 func _wall_accessible(t:Dictionary,tiles:Array)->bool:
-	if not meadow:return true
-	var changed=[]
-	for c in tiles:
-		var q=absolute(t.id,c)
-		if field.open_tile(q):
-			field.set_solid(q,true)
-			changed.append(q)
-	var start=absolute(t.id,cell(t.id,t.people[0].p if not t.people.is_empty() else t.base))
-	if not field.open_tile(start):
-		for d in Valley.DIRS:
-			if field.open_tile(start+d):
-				start+=d
-				break
-	var queue=[start]
-	var seen={start:true}
-	var idx=0
-	while idx<queue.size():
-		var cur=queue[idx]
-		idx+=1
-		for d in Valley.DIRS:
-			var nxt=cur+d
-			if field.open_tile(nxt) and not seen.has(nxt):
-				seen[nxt]=true
-				queue.append(nxt)
-	for u in t.people:
-		if u.kind=="worker" and not _anchor_reached(u.p,seen):
-			for q in changed:field.set_solid(q,false)
-			return false
-	for source in t.sources.slice(0,2):
-		if source!=null and source.has("p") and not _anchor_reached(source.p,seen):
-			for q in changed:field.set_solid(q,false)
-			return false
-	for q in changed:field.set_solid(q,false)
-	return true
+	return construction._wall_accessible(t,tiles)
 
 func _anchor_reached(p:Vector2,seen:Dictionary)->bool:
-	var c=Valley.tile(p)
-	if seen.has(c):return true
-	for d in Valley.DIRS:
-		if seen.has(c+d):return true
-	return false
+	return construction._anchor_reached(p,seen)
 
 func check_wall(t:Dictionary,tiles:Array)->String:
-	if not meadow:return "草地地图才能拖出城墙"
-	if tiles.is_empty():return "请选择城墙位置"
-	if tiles.size()>32:return "单次最多拖出 32 格城墙"
-	var unique={}
-	for c in tiles:
-		if unique.has(c):return "城墙不能重复占格"
-		unique[c]=true
-		if not ground(t.id,c):return "城墙必须建在陆地上"
-		if t.occupied.has(c):return "城墙位置已有建筑或资源"
-		var at=spot(t.id,c)
-		var allowed=at.distance_squared_to(t.base)<pow(690+76*t.level,2)
-		for b in t.buildings:
-			if b.build>=1 and b.kind in ["wall","guard","beacon","outpost"] and at.distance_squared_to(b.p)<pow(320,2):allowed=true
-		for s in posts:
-			if s.team==t.id and at.distance_to(s.p)<536:allowed=true
-		if not allowed:return "超出领地 · 请先占领附近据点"
-	if not _wall_accessible(t,tiles):return "不能封死主城出口或居民工作区"
-	var cost=R.COST["wall"]
-	for j in cost.size():
-		if t.res[j]<cost[j]*tiles.size():return "%s还缺 %d"%[R.RESOURCE[j],cost[j]*tiles.size()-t.res[j]]
-	return ""
+	return construction.check_wall(t,tiles)
 
 func near_tile(t:Dictionary,c:Vector2i,origin:=Vector2.INF)->Vector2i:
 	if walkable(t,c):return c
@@ -603,70 +510,25 @@ func near_tile(t:Dictionary,c:Vector2i,origin:=Vector2.INF)->Vector2i:
 	return best
 
 func _accessible(t:Dictionary,c:Vector2i,sz:Vector2i)->bool:
-	# Flood-fill before placing. Never trap a worker or seal off an industry.
-	var free={}
-	for x in range(-10,10):
-		for y in range(-6,6):
-			var v=Vector2i(x,y)
-			if walkable(t,v) and not Rect2i(c,sz).has_point(v): free[v]=true
-	if free.size()<20:return false
-	var open=[free.keys()[0]]
-	free.erase(open[0])
-	while not open.is_empty():
-		var v=open.pop_back()
-		for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
-			if free.erase(v+d):open.append(v+d)
-	if not free.is_empty():return false
-	for obj in t.buildings+t.sources.slice(0,2):
-		var footprint=R.area(obj.kind)
-		var door=false
-		var rect=Rect2i(c,sz)
-		for x in range(-1,footprint.x+1):
-			for y in range(-1,footprint.y+1):
-				var p=obj.tile+Vector2i(x,y)
-				if walkable(t,p) and not rect.has_point(p):
-					door=true
-					break
-			if door:break
-		if not door:return false
-	return true
+	return construction._accessible(t,c,sz)
 
 func check_site(t:Dictionary,k:String,c:Vector2i,paths:=true)->String:
-	var sz=R.area(k)
-	var centre=spot(t.id,c,sz)
-	if k=="wood" and _resource_nodes(t,"tree").all(func(node):return node.p.distance_to(centre)>300.0):return "伐木场必须建在树林附近"
-	if k=="mine" and _resource_nodes(t,"ore").all(func(node):return node.p.distance_to(centre)>300.0):return "矿场必须建在矿石附近"
-	return troops.site(self,t,k,c,paths)
+	return construction.check_site(t,k,c,paths)
 
 func _resource_nodes(t:Dictionary,k:String)->Array:
-	var nodes=[]
-	for obj in t.objects:
-		if obj.get("kind","")==k:nodes.append(obj)
-	return nodes
+	return economy._resource_nodes(t,k)
 
 func _finished_buildings(t:Dictionary,k:String)->Array:
-	var buildings=[]
-	for b in t.buildings:
-		if b.kind==k and b.build>=1.0 and b.hp>0:buildings.append(b)
-	return buildings
+	return economy._finished_buildings(t,k)
 
 func _nearest_dropoff(t:Dictionary,k:String,p:Vector2):
-	var options=_finished_buildings(t,k)
-	if options.is_empty() and k!="hall":options=_finished_buildings(t,"hall")
-	return _closest(t,options,p) if not options.is_empty() else null
+	return economy._nearest_dropoff(t,k,p)
 
 func _nearby_mill_count(t:Dictionary,farm:Dictionary)->int:
-	var n=0
-	for mill in _finished_buildings(t,"mill"):
-		if mill.p.distance_to(farm.p)<=320.0:n+=1
-	return n
+	return economy._nearby_mill_count(t,farm)
 
 func farm_food_per_minute(t:Dictionary,farm:Dictionary)->int:
-	var workers=0
-	for u in t.people:
-		if u.kind=="worker" and int(u.get("labor",-1))==2 and u.get("site",null)!=null and u.site.get("id",-1)==farm.id:workers+=1
-	var active=maxi(1,workers)
-	return active*(12+_nearby_mill_count(t,farm)*6)
+	return economy.farm_food_per_minute(t,farm)
 
 func _get_path(t:Dictionary,from:Vector2i,to:Vector2i)->PackedVector2Array:
 	var sealed=[]
@@ -792,279 +654,52 @@ func _assign_formation(t:Dictionary):
 
 
 func price(t:Dictionary,k:String)->Array:
-	var definition=Content.get_unit_def(str(k))
-	if definition!=null:
-		var unit_cost:Array=definition.cost.duplicate()
-		if t.race==0 and str(k)=="human_knight" and t.landmarks.get("human_knight_order",{}).get("state","")=="completed":unit_cost[0]=maxi(0,int(unit_cost[0])-2)
-		if t.race==3 and unit_cost.size()>3 and unit_cost[3]>0:
-			unit_cost[0]+=unit_cost[3]
-			unit_cost[3]=0
-		return unit_cost
-	k=mechanic_key(k)
-	if not R.COST.has(k):return []
-	var c:Array=R.COST[k].duplicate()
-	var n:int=t.tech[k]+1 if k in R.SKILLS else (t.level if k=="crown" else 1)
-	for j in c.size():c[j]*=n
-	if t.race==0 and t.landmarks.get("human_ironworks",{}).get("state","")=="completed" and k in ["outpost","house","farm","wood","mine","mill","market","camp","guard","bolt","school","beacon","wall"]:
-		for j in c.size():c[j]=int(floor(float(c[j])*0.85))
-	if t.race==0 and t.landmarks.get("human_knight_order",{}).get("state","")=="completed" and k=="raider":c[0]=maxi(0,c[0]-2)
-	# Undead convert food production costs to coin at a fixed 1:1 rate.
-	if t.race==3 and c.size()>3 and c[3]>0:
-		c[0]+=c[3]
-		c[3]=0
-	return c
+	return economy.price(t,k)
 
 func landmark_price(id:String)->Array:
-	var definition=Content.get_landmark_def(id)
-	if definition==null:return []
-	return [18,20,10,0] if int(definition.age)==2 else [36,40,20,0]
+	return economy.landmark_price(id)
 
 func army_supply(t:Dictionary)->int:
-	var total:=0
-	for u in t.people:
-		if u.get("locked",false) and u.get("task","")=="train":continue
-		if not u.away and not ["worker","lord"].has(u.kind): total+=unit_supply_for(t,u.get("content_id",u.kind))
-	for tr in t.trains:
-		total+=unit_supply_for(t,str(tr.get("role","sword")))
-	return total
+	return economy.army_supply(t)
 
 func unit_supply(k:String)->int:
-	var definition=Content.get_unit_def(str(k))
-	if definition!=null:return int(definition.supply)
-	return int({"sword":1,"bow":1,"spear":1,"monk":1,"mage":2,"raider":1}.get(mechanic_key(k),1))
+	return economy.unit_supply(k)
 
 func unit_supply_for(t:Dictionary,k:String)->int:
-	var value=unit_supply(k)
-	if t.race==0 and str(k)=="human_colossus" and t.landmarks.get("human_royal_court",{}).get("state","")=="completed":return maxi(1,value-1)
-	return value
+	return economy.unit_supply_for(t,k)
 
 func has_room_for(t:Dictionary,k:String)->bool:
-	var queued:=0
-	for item in t.train_queue:
-		queued+=unit_supply_for(t,str(item.get("role","sword")))
-	return army_supply(t)+queued+unit_supply_for(t,k)<=military_cap(t)
+	return economy.has_room_for(t,k)
 
 func credit_taxed_gold(t:Dictionary,amount:int)->int:
-	var limit=maxi(1,military_cap(t))
-	var ratio=float(army_supply(t))/float(limit)
-	var offset:float=0.10 if t.race==0 and int(t.tech.get("human_royalty",0))>=3 else 0.0
-	var first_threshold:float=0.60+offset
-	var second_threshold:float=0.85+offset
-	var bp:int=10000 if ratio<=first_threshold else (8500 if ratio<=second_threshold else 7000)
-	var scaled=amount*bp+int(t.get("upkeep_remainder",0))
-	var credit=scaled/10000
-	t.upkeep_remainder=scaled%10000
-	t.res[0]+=credit
-	return credit
+	return economy.credit_taxed_gold(t,amount)
 
 func can(t:Dictionary,k:String)->String:
-	var requested:=str(k)
-	var definition=Content.get_unit_def(requested)
-	k=mechanic_key(requested)
-	if winner>=0:return "战斗已经结束"
-	if Content.get_landmark_def(requested)!=null:
-		var landmark=Content.get_landmark_def(requested)
-		if landmark==null:return "未知地标"
-		if int(landmark.race)!=t.race:return "该地标不属于当前种族"
-		var target_age:=int(landmark.age)
-		if t.age+1!=target_age:return "需要先完成上一时代"
-		if t.landmark_build!=null:return "已有地标施工中"
-		var age_key:=str(target_age)
-		if t.landmark_choice.has(age_key) and str(t.landmark_choice[age_key])!=requested:return "该时代已锁定另一座地标"
-		if t.landmarks.get(requested,{}).get("state","") in ["completed","constructing"]:return "该地标已经在施工"
-		var landmark_bill=landmark_price(requested)
-		for j in landmark_bill.size():
-			if t.res[j]<landmark_bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],landmark_bill[j]-t.res[j]]
-		return ""
-	if k=="recruit":return "流民招募已移除"
-	if t.race==0 and k in R.SKILLS:return "人类使用 V2 科技线"
-	if t.cool.get(k,0.0)>0.0:return "冷却还剩 %.1f 秒"%t.cool[k]
-	if definition!=null:
-		if int(definition.race)!=t.race:return "该单位不属于当前种族"
-		var era:int=t.age if t.race==0 else t.level
-		if era<int(definition.age):return "需要时代 %d"%int(definition.age)
-		if count(t,str(definition.required_building))<=0:return "需要"+R.NAME.get(str(definition.required_building),str(definition.required_building))
-		for extra in definition.extra_buildings:
-			if count(t,str(extra))<=0:return "需要"+R.NAME.get(str(extra),str(extra))
-	var progression:int=t.age if t.race==0 else t.level
-	if R.BUILD_LEVEL.has(k) and progression<R.BUILD_LEVEL[k]:return "需要时代 %d"%R.BUILD_LEVEL[k]
-	if R.TROOP_LEVEL.has(k) and progression<R.TROOP_LEVEL[k]:return "需要时代 %d"%R.TROOP_LEVEL[k]
-	if k in R.SKILLS and t.race!=0 and t.tech[k]>=3:return "已经升至顶级"
-	if k in ["human_engineering","human_military_discipline","human_royalty"]:
-		if t.race!=0:return "只有人类可以研究 V2 科技"
-		if t.tech.get(k,0)>=3:return "已经升至顶级"
-		var tech_level:int=int(t.tech.get(k,0))+1
-		var tech_age:int=tech_level
-		if t.age<tech_age:return "需要时代 %d"%tech_age
-	if k=="final_verdict":
-		if t.tech.get("final_verdict",0)>=1:return "已经完成终潮裁决研究"
-		var final_age:int=t.age if t.race==0 else t.level
-		if final_age<3 or count(t,"school")==0:return "需要 III 级大厅和魔法学院"
-	if k=="crown" and t.level>=3:return "已经升至顶级"
-	if k=="trade" and count(t,"market")==0:return "先建一座市场"
-	if k=="repair" and _injured(t)==null:return "建筑均完好"
-	if k=="recruit":
-		if t.lord.away:return "领主正在休养"
-		if t.recruit!=null:return "领主正在招募"
-		if t.wanderers.is_empty():return "等待流民到来"
-		if not has_room(t):return "请先建民居增加人口"
-	if definition!=null or k in R.TROOPS:
-		var required_building:String=str(definition.required_building) if definition!=null else ("school" if k in ["monk","mage"] else "camp")
-		if count(t,required_building)<=0:return "需要"+R.NAME.get(required_building,required_building)
-		if not has_room_for(t,requested):return "供给不足，请先建造民居或提高大厅等级"
-		if t.trains.size()+t.train_queue.size()>=8:return "训练队列已满"
-		if definition==null and k in ["monk","mage"] and count(t,"school")==0:return "请先建魔法学院"
-	if k in ["meteor","thunder"]:
-		if t.cast!=null:return "已有技能正在蓄力"
-		var spell_tech:int=t.tech.get("human_royalty",0) if t.race==0 else t.tech.get("arcana",0)
-		var spell_age:int=t.age if t.race==0 else t.level
-		if k=="thunder" and (spell_age<2 or spell_tech<1 or count(t,"school")==0):return "需要 II 级大厅、魔法建筑和王室 I 级"
-		if k=="meteor" and (spell_age<3 or spell_tech<2 or count(t,"school")==0):return "需要 III 级大厅、魔法建筑和王室 II 级"
-		if k=="meteor" and t.mana<60.0:return "需要 60 法力"
-		if k=="thunder" and count(t,"bolt")==0:return "请先建雷塔"
-	if k=="verdict":
-		var era:int=t.age if t.race==0 else t.level
-		if era<3 or count(t,"school")==0:return "需要 III 级大厅和魔法学院"
-		if t.tech.get("final_verdict",0)<1 and not (t.race!=0 and t.tech.arcana>=3):return "需要完成终潮裁决研究"
-		if t.mana<80.0:return "需要 80 法力"
-	if k=="soulmist":
-		if t.race!=3:return "只有亡灵可以施放魂雾术"
-		if t.tech.arcana<1:return "需要完成魂雾术研究"
-		if t.soul<30:return "需要 30 魂质"
-		if t.mist_fields.size()>=2:return "场上最多同时存在两个魂雾区域"
-	var bill=price(t,requested)
-	for j in bill.size():
-		if t.res[j]<bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],bill[j]-t.res[j]]
-	return ""
+	return economy.can(t,k)
 
 func spend(t:Dictionary,k:String):
-	var cost=price(t,k)
-	for j in cost.size():t.res[j]-=cost[j]
+	return economy.spend(t,k)
 
 func build(t:Dictionary,k:String,c:Vector2i)->String:
-	var err=can(t,k)
-	if err=="":err=check_site(t,k,c)
-	if err!="":return err
-	spend(t,k)
-	var b=_make(t,k,c)
-	rebuild_paths(t)
-	if meadow:
-		for side in teams:
-			if side.id!=t.id:troops.reroute(self,side,b)
-	emit("dust",b.p,0.42)
-	if t.id==viewer:audio("build")
-	# Elves grow a planted tree building through three visible stages. Undead
-	# buildings rise from the dead veil through an interruptible underground
-	# channel. Neither path consumes a worker, and both are deterministic.
-	if t.race==1 and k in ["wood","farm","school"]:
-		t.tree_queue.append({"b":b,"remain":12.0,"stage":1})
-		return ""
-	if t.race==3:
-		t.underground_queue.append({"b":b,"remain":9.0})
-		return ""
-	# Preempt the nearest outward trip, never lose carried goods.
-	var builder=null
-	var least=INF
-	for u in t.people:
-		if u.kind!="worker" or u.task in ["build","return","escape","train","mend","safe"]:continue
-		var dist=u.p.distance_squared_to(b.p)
-		if dist<least:
-			builder=u
-			least=dist
-	if builder!=null:_construct(t,builder,b)
-	return ""
+	return construction.build(t,k,c)
 
 func build_wall(t:Dictionary,tiles:Array)->String:
-	var err=check_wall(t,tiles)
-	if err!="":return err
-	var cost=R.COST["wall"]
-	for j in cost.size():t.res[j]-=cost[j]*tiles.size()
-	for c in tiles:
-		var b=_make(t,"wall",c,false)
-		b.wall_axis=Vector2i(1,0) if tiles.size()<2 else Vector2i(signi(tiles[-1].x-tiles[0].x),signi(tiles[-1].y-tiles[0].y))
-		if t.race==3:
-			# Undead foundations are raised through the underground channel. No
-			# worker is assigned, including for compatibility wall commands.
-			t.underground_queue.append({"b":b,"remain":9.0})
-	# Place all sites first, then assign available farmers. This makes a
-	# dragged wall read as one construction job while preserving per-tile
-	# progress and deterministic LAN simulation.
-	rebuild_paths(t)
-	if t.race!=3:
-		for u in t.people:
-			if u.kind=="worker" and u.task not in ["build","return","escape","train","mend","safe"]:
-				_find_job(t,u)
-	for side in teams:
-		if side.id!=t.id:rebuild_paths(side)
-	emit("dust",spot(t.id,tiles[0]),0.42)
-	if t.id==viewer:audio("build")
-	return ""
+	return construction.build_wall(t,tiles)
 
 func make_gate(t:Dictionary,b:Dictionary)->String:
-	if not meadow:return "草地地图才能建造城门"
-	if b==null or b.kind!="wall" or b.team!=t.id:return "请选择己方城墙"
-	# A foundation can be converted while the farmer is still building it.
-	# This mirrors the wall workflow in Age of Empires IV: the selected tile
-	# keeps its construction job, then finishes as the chosen gate piece.
-	if b.get("gate",false):return "这格已经是城门"
-	var gate_cost=[0,2,1,0]
-	for j in gate_cost.size():
-		if t.res[j]<gate_cost[j]:return "%s还缺 %d"%[R.RESOURCE[j],gate_cost[j]-t.res[j]]
-	for j in gate_cost.size():t.res[j]-=gate_cost[j]
-	b.gate=true
-	b.open=true
-	b.auto_gate=true
-	b.passage_until=elapsed+2.0
-	field.set_solid(absolute(t.id,b.tile),false)
-	rebuild_paths(t)
-	emit("ring",b.p,0.7,"",t.id)
-	return ""
+	return construction.make_gate(t,b)
 
 func toggle_gate(t:Dictionary,b:Dictionary):
-	if not meadow or b==null or not b.get("gate",false):return
-	b.open=not b.get("open",false)
-	if b.open:
-		b.passage_until=elapsed+2.4 if b.get("auto_gate",false) else 0.0
-	else:
-		b.auto_gate=false
-		b.passage_until=0.0
-	field.set_solid(absolute(t.id,b.tile),not b.open)
-	rebuild_paths(t)
-	notice("城门已"+("开启" if b.open else "关闭"),t.id)
+	return construction.toggle_gate(t,b)
 
 func toggle_gate_auto(t:Dictionary,b:Dictionary):
-	if not meadow or b==null or not b.get("gate",false):return
-	b.auto_gate=not b.get("auto_gate",false)
-	if b.auto_gate:
-		if not b.open:
-			b.open=true
-			field.set_solid(absolute(t.id,b.tile),false)
-			rebuild_paths(t)
-		b.passage_until=elapsed+2.4
-	else:b.passage_until=0.0
-	notice("城门自动开门" if b.auto_gate else "城门自动开门已关闭",t.id)
+	return construction.toggle_gate_auto(t,b)
 
 func _injured(t:Dictionary):
-	var lowest=1.0
-	var found=null
-	for b in t.buildings:
-		if b.build<1:continue
-		var value=float(b.hp)/b.max
-		if value<lowest:
-			found=b
-			lowest=value
-	return found
+	return economy._injured(t)
 
 func _closest(t:Dictionary,list:Array,point:Vector2=Vector2.INF):
-	if point==Vector2.INF:point=t.lord.p
-	var found=null
-	var d=INF
-	for u in list:
-		var dist=point.distance_squared_to(u.p)
-		if dist<d:
-			d=dist
-			found=u
-	return found
+	return economy._closest(t,list,point)
 
 func command(t:Dictionary,k:String,target=null)->String:
 	return session.order(t.id,k,int(target.x) if target!=null else 0,int(target.y) if target!=null else 0,target==null).text
@@ -1130,414 +765,40 @@ func unit_stats(u:Dictionary)->Array:
 	return R.SOLDIER.get(str(u.kind),R.SOLDIER["sword"]).duplicate()
 
 func enqueue_research(t:Dictionary,k:String)->String:
-	var requested:=str(k)
-	if requested in R.SKILLS and t.race==0:return "人类使用 V2 科技线"
-	if requested in ["human_engineering","human_military_discipline","human_royalty"] and t.race!=0:return "只有人类可以研究 V2 科技"
-	if requested=="final_verdict":
-		var final_reason=can(t,"final_verdict")
-		if final_reason!="":return final_reason
-	elif requested not in R.SKILLS and requested not in ["human_engineering","human_military_discipline","human_royalty"]:return "未知研究"
-	var key:=requested
-	if requested=="legacy_arcana":key="arcana"
-	var current_level:int=int(t.tech.get(key,0))
-	var max_level:int=1 if requested=="final_verdict" else 3
-	if current_level>=max_level:return "已经升至顶级"
-	var total=int(t.research_queue.size())+(1 if t.research!=null else 0)
-	if total>=4:return "研究队列已满"
-	var next_level:int=current_level+1
-	for item in t.research_queue:
-		if str(item.get("line",""))==key:next_level=maxi(next_level,int(item.get("level",0))+1)
-	if t.research!=null and str(t.research.get("line",""))==key:
-		next_level=maxi(next_level,int(t.research.get("level",0))+1)
-	if next_level>max_level:return "已经升至顶级"
-	var definition=Content.get_tech_def(requested)
-	var bill:Array
-	var duration:float
-	if definition!=null and not definition.classic:
-		var base:Array=definition.base_cost.duplicate()
-		bill=[]
-		for value in base:bill.append(int(value)*next_level if requested!="final_verdict" else int(value))
-		var times:Array=definition.research_time
-		duration=float(times[mini(next_level-1,times.size()-1)])
-	else:
-		bill=price(t,key)
-		duration=25.0+15.0*(next_level-1)
-	for j in bill.size():
-		if t.res[j]<bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],bill[j]-t.res[j]]
-	for j in bill.size():t.res[j]-=bill[j]
-	var entry={"line":key,"id":requested,"level":next_level,"remain":duration,"total":duration}
-	if t.research==null:t.research=entry
-	else:t.research_queue.append(entry)
-	if t.id==viewer:notice(str(definition.name if definition!=null else R.NAME.get(key,key))+"已入队 · %.0f 秒"%duration,t.id)
-	var hall=first(t,"hall")
-	if hall!=null:emit("ring",hall.p,0.8,"",t.id)
-	return ""
+	return production.enqueue_research(t,k)
 
 func _advance_research(t:Dictionary,dt:float):
-	if t.research==null and not t.research_queue.is_empty():t.research=t.research_queue.pop_front()
-	if t.research==null:return
-	t.research.remain-=dt
-	if t.research.remain>0:return
-	var line:=str(t.research.line)
-	var level:=int(t.research.level)
-	t.tech[line]=maxi(int(t.tech.get(line,0)),level)
-	if line=="human_engineering" and level==2:
-		for b in t.buildings:
-			b.max=roundi(float(b.max)*1.15)
-			b.hp=min(b.max,roundi(float(b.hp)*1.15))
-	if t.id==viewer:notice(R.NAME.get(line,line)+" · 等级 %d 完成"%level,t.id)
-	emit("ring",first(t,"hall").p,0.8,"",t.id)
-	t.research=null
-	if not t.research_queue.is_empty():t.research=t.research_queue.pop_front()
+	return production._advance_research(t,dt)
 
 func _landmark_site(t:Dictionary,id:String)->Vector2i:
-	var choices=[]
-	for xx in range(-7,9):
-		for yy in range(-5,5):
-			var c=R.adapt(t.id,Vector2i(xx,yy),R.area(id))
-			if check_site(t,id,c,false)!="":continue
-			choices.append([spot(t.id,c,R.area(id)).distance_to(t.base),c])
-	choices.sort_custom(func(a,b):return a[0]<b[0])
-	return choices[0][1] if not choices.is_empty() else Vector2i(999,999)
+	return construction._landmark_site(t,id)
 
 func build_landmark(t:Dictionary,id:String,c:Vector2i)->String:
-	var definition=Content.get_landmark_def(id)
-	if definition==null:return "未知地标"
-	var err=can(t,id)
-	if err!="":return err
-	err=check_site(t,id,c)
-	if err!="":return err
-	var target_age:=int(definition.age)
-	var age_key:=str(target_age)
-	var cost=landmark_price(id)
-	for i in cost.size():
-		t.res[i]-=cost[i]
-	var b=_make(t,id,c,false)
-	t.landmark_choice[age_key]=id
-	t.landmarks[id]={"id":id,"state":"constructing","remain":5.5,"building_id":b.id,"tile":c}
-	t.landmark_build=id
-	rebuild_paths(t)
-	if t.race==1:
-		# Elven landmarks grow through the same autonomous nature channel as
-		# their living buildings because this race has no worker units.
-		t.tree_queue.append({"b":b,"remain":5.5,"stage":1})
-		return ""
-	if t.race==3:
-		# Landmarks follow the undead self-construction rule as well. The
-		# foundation is raised by the underground queue and never reserves a
-		# human worker.
-		t.underground_queue.append({"b":b,"remain":9.0})
-		return ""
-	var builder=null
-	var least=INF
-	for u in t.people:
-		if u.kind!="worker" or u.task in ["build","return","escape","train","mend","safe"]:continue
-		var dist=u.p.distance_squared_to(b.p)
-		if dist<least:
-			builder=u
-			least=dist
-	if builder!=null:_construct(t,builder,b)
-	if meadow:
-		for side in teams:
-			if side.id!=t.id:troops.reroute(self,side,b)
-	emit("dust",b.p,0.42)
-	if t.id==viewer:audio("build")
-	return ""
+	return construction.build_landmark(t,id,c)
 
 func start_landmark(t:Dictionary,id:String,target=null)->String:
-	var c:Vector2i
-	if target==null:
-		c=_landmark_site(t,id)
-	else:
-		c=target if target is Vector2i else Vector2i(target)
-	if c==Vector2i(999,999):return "没有可用的地标地基"
-	return build_landmark(t,id,c)
+	return construction.start_landmark(t,id,target)
 
 func _advance_landmark(t:Dictionary,dt:float):
-	if t.landmark_build==null:return
-	var id:String=t.landmark_build
-	var state=t.landmarks.get(id,null)
-	if state==null:
-		t.landmark_build=null
-		return
-	var building=null
-	var building_id=int(state.get("building_id",0))
-	for candidate in t.buildings:
-		if int(candidate.get("id",0))==building_id:
-			building=candidate
-			break
-	if building==null or building.get("hp",0)<=0:
-		t.landmark_build=null
-		t.landmark_choice.erase(str(Content.get_landmark_def(id).age))
-		t.landmarks.erase(id)
-		return
-	state.remain=maxf(0.0,float(state.get("remain",5.5))-dt)
-	if building.build<1.0:return
-	state.state="completed"
-	var completed_age:=int(Content.get_landmark_def(id).age)
-	t.age=completed_age
-	# Legacy races use `level` for building and unit gates. Their landmark
-	# choice advances that shared progression value just like human `age`.
-	if t.race!=0:t.level=maxi(t.level,completed_age)
-	t.landmark_build=null
-	t.landmarks[id]=state
-	if t.id==viewer:notice(R.NAME.get(id,id)+"完成 · "+R.RACE_NAMES[t.race]+"进入时代 "+str(t.age),t.id)
+	return construction._advance_landmark(t,dt)
 
 func _construct(t:Dictionary,u:Dictionary,b:Dictionary):
-	u.site=b
-	b.builder=u.id
-	u.task="build"
-	u.work=0.0
-	go(t,u,b.p)
+	return construction._construct(t,u,b)
 
 func _pick_work(t:Dictionary,u:Dictionary)->int:
-	# When the army is trained from residents, remaining workers fill missing jobs.
-	var busy=[0,0,0,0]
-	for v in t.people:
-		if v.kind=="worker" and v.id!=u.id and not v.locked and v.task in ["travel","labor","return"]:
-			busy[v.labor]+=1
-	var best=-INF
-	var selected=0
-	var demand=[85,55,50+t.army*4,85]
-	for i in 4:
-		var supply:int=t.res[[1,2,3,0][i]]
-		var urgency=clampf((float(demand[i])-supply)/demand[i],-0.55,1.0)
-		var weight=1.0+urgency*0.8+(0.16 if i==u.labor else 0.0)
-		var focus_index={"wood":0,"ore":1,"food":2,"gold":3}.get(str(t.get("labor_focus","balanced")),-1)
-		if i==focus_index:weight*=1.35
-		if i==2 and count(t,"farm")==0:weight*=0.44
-		var rank=weight/(1.0+busy[i]*1.35)
-		if rank>best:
-			best=rank
-			selected=i
-	return selected
+	return economy._pick_work(t,u)
 
 func _find_job(t:Dictionary,u:Dictionary):
-	if t.race!=3:
-		for b in t.buildings:
-			if b.build<1.0 and b.builder==0:
-				_construct(t,u,b)
-				return
-		# Route a real resident with a hammer to the most urgent eligible repair.
-		var injured=null
-		for b in t.buildings:
-			if b.build<1.0 or b.hp>=b.max or b.builder!=0 or elapsed-b.last_hit<=4.0:continue
-			if injured==null or float(b.hp)/b.max<float(injured.hp)/injured.max:injured=b
-		if injured!=null:
-			injured.builder=u.id
-			u.site=injured
-			u.task="mend"
-			u.work=0
-			go(t,u,injured.p)
-			return
-	u.labor=_pick_work(t,u)
-	var k:String=R.WORK[u.labor]
-	u.dropoff=null
-	if k=="wood":
-		var trees=_resource_nodes(t,"tree")
-		u.site=_closest(t,trees,u.p) if not trees.is_empty() else null
-		u.dropoff=_nearest_dropoff(t,"wood",u.site.p if u.site!=null else t.base)
-	elif k=="mine":
-		var ore_nodes=_resource_nodes(t,"ore")
-		u.site=_closest(t,ore_nodes,u.p) if not ore_nodes.is_empty() else null
-		u.dropoff=_nearest_dropoff(t,"mine",u.site.p if u.site!=null else t.base)
-	elif k=="farm":
-		var farms=_finished_buildings(t,"farm")
-		u.site=_closest(t,farms,u.p) if not farms.is_empty() else null
-		u.dropoff=_nearest_dropoff(t,"mill",u.site.p if u.site!=null else t.base)
-	else:
-		u.site=first(t,"market")
-		if meadow:u.site=first(t,"market") if first(t,"market") else (t.sources[1] if t.sources.size()>1 else first(t,"hall"))
-		if u.site!=null:u.dropoff=first(t,"hall")
-	if u.site==null:u.site=t.sources[u.labor] if u.labor<t.sources.size() else first(t,"hall")
-	if u.site.has("hp") and u.site.get("hp",0)<=0:
-		# Forage at the village edge while the assigned source is in ruins.
-		u.site={"p":spot(t.id,near_tile(t,R.adapt(t.id,Vector2i(-1,4)))),"kind":"forage"}
-	u.task="travel"
-	go(t,u,u.site.p)
-	u.work=rng.randf_range(1.8,3.0)
+	return economy._find_job(t,u)
 
 func _worker(t:Dictionary,u:Dictionary,dt:float):
-	if u.locked:return
-	if not t.threats.is_empty():
-		var threat=_closest(t,t.threats,u.p)
-		if threat and u.p.distance_to(threat.p)<124 and u.task not in ["escape","safe"]:
-			if u.task in ["build","mend"]:u.site.builder=0
-			u.task="escape"
-			go(t,u,first(t,"hall").p)
-	if u.task=="safe":
-		if not t.threats.is_empty() and u.hold>0:return
-		u.task="return" if u.cargo>=0 else "idle"
-		u.safe=false
-	if u.task=="idle":_find_job(t,u)
-	if u.repath:
-		u.repath=false
-		if u.target!=null:
-			go(t,u,u.target)
-		if u.path.is_empty() and u.target!=null and u.p.distance_to(u.target)>=64.0:
-			if u.task in ["build","mend"] and u.site!=null:
-				u.site.builder=0
-			u.task="wait"
-			u.hold=0.8
-			return
-	# A construction footprint is solid, so the final path node can stop one
-	# tile away from its centre. Treat that hammering distance as arrival to
-	# prevent large buildings from endlessly repathing at exactly 96 px.
-	var construction_range:=180.0
-	if u.site!=null and u.site.get("kind","") in ["wood","mine","mill"]:construction_range=240.0
-	var arrived:bool=(u.task in ["build","mend"] and u.site!=null and u.p.distance_to(u.site.p)<=construction_range) or _walk(u,dt,110.0+5*t.tech.wealth)
-	var tool=["axe","pickaxe","knife",""][u.labor]
-	if not arrived:
-		var anim="run"
-		if u.task in ["build","mend"]:anim+="_hammer"
-		elif u.task=="return" and u.cargo>=0:anim+="_"+["gold","wood","gold","meat"][u.cargo]
-		elif u.task=="travel" and tool!="":anim+="_"+tool
-		_pose(u,anim)
-		return
-	if u.task=="escape":
-		u.hold=4
-		u.safe=true
-		u.task="safe"
-		return
-	if u.task=="mend":
-		var b=u.site
-		_pose(u,"interact_hammer")
-		u.work-=dt
-		if u.work<=0 and b.hp>0 and elapsed-b.last_hit>=3:
-			b.hp=mini(b.max,b.hp+12)
-			u.work=0.75
-			emit("dust",u.p-Vector2(0,22),0.35)
-		if b.hp<=0 or b.hp>=b.max or elapsed-b.last_hit<3:
-			b.builder=0
-			u.task="idle"
-		return
-	if u.task=="build":
-		var b=u.site
-		if b.hp<=0 or b.build>=1:
-			u.task="idle"
-			return
-		_pose(u,"interact_hammer")
-		var before:int=int(b.build*10)
-		var step=dt/(2.7 if b.kind=="wall" else 5.5)
-		b.build=minf(b.build+step,1.0)
-		if int(b.build*10)>before:
-			emit("dust",b.p+Vector2(rng.randf_range(-24,24),7),0.38)
-			b.hp=mini(b.max,b.hp+int(b.max*0.075))
-		if b.build>=1.0:
-			b.builder=0
-			b.hp=b.max
-			if b.kind=="wall":
-				# A gate remains a passage after its masonry completes.  A plain
-				# wall becomes solid at the end of construction.
-				field.set_solid(absolute(t.id,b.tile),not b.get("gate",false) or not b.get("open",false))
-				rebuild_paths(t)
-				for side in teams:
-					if side.id!=t.id:rebuild_paths(side)
-			t.count[b.kind]=count(t,b.kind)+1
-			t.jobs_done+=1
-			u.task="idle"
-			if t.id==viewer:
-				notice(R.NAME[b.kind]+" 已落成",viewer)
-				audio("finish")
-			emit("ring",b.p,0.8,"",t.id)
-		return
-	if u.task=="travel" or u.task=="labor":
-		u.task="labor"
-		_pose(u,"interact_"+tool if tool!="" else "idle")
-		u.work-=dt
-		if u.work<=0:
-			u.cargo=[1,2,3,0][u.labor]
-			u.task="return"
-			var market=first(t,"market") if u.cargo==0 and not meadow else null
-			var destination=market if market!=null else (u.dropoff if u.dropoff!=null and u.dropoff.get("hp",0)>0 else first(t,"hall"))
-			go(t,u,destination.p if destination!=null else first(t,"hall").p)
-			if tool=="knife" and u.site.has("field"):u.site.field=0.0
-		return
-	if u.task=="return":
-		var res:int=u.cargo
-		var mult=1.0+0.3*t.tech.wealth
-		var base=[2,2,1,1][res]
-		var bonus=0
-		if res==3 and u.site!=null and u.site.get("kind","")=="farm":bonus=_nearby_mill_count(t,u.site)*1
-		if u.site.kind=="forage":base=1
-		var yield_amt=roundi(mult*(base+bonus))
-		if res==0:credit_taxed_gold(t,yield_amt)
-		else:t.res[res]+=yield_amt
-		if t.id==viewer:emit("gain",u.p+Vector2(0,-50),1.1,"+%d"%yield_amt,res)
-		u.cargo=-1
-		u.dropoff=null
-		u.task="idle"
-		_pose(u,"idle")
+	return economy._worker(t,u,dt)
 
 func _train(t:Dictionary,dt:float):
-	# Drain paid production orders into the correct building type. Camp and
-	# school slots are independent, while the shared queue preserves click
-	# order. Civilian workers stay civilians during the whole process.
-	var started:=true
-	while started and not t.train_queue.is_empty():
-		started=false
-		var queued:Dictionary=t.train_queue[0]
-		var train_def=Content.get_unit_def(str(queued.role))
-		var required_building:String=str(train_def.required_building) if train_def!=null else ("school" if str(queued.role) in ["monk","mage"] else "camp")
-		var building=null
-		for candidate in t.buildings:
-			if candidate.kind!=required_building or candidate.build<1:continue
-			var busy=false
-			for tr in t.trains:
-				if tr.get("building_id",tr.get("camp_id",-1))==candidate.id:
-					busy=true
-					break
-			if not busy:
-				building=candidate
-				break
-		if building==null:break
-		t.trains.append({"role":queued.role,"remain":float(train_def.train_time if train_def!=null else 4.0),"building_id":building.id,"camp_id":building.id,"summon":queued.get("summon",false)})
-		t.train_queue.pop_front()
-		started=true
-	for tr in t.trains.duplicate():
-		var building=null
-		for candidate in t.buildings:
-			if candidate.id==tr.get("building_id",tr.get("camp_id",-1)):
-				building=candidate
-				break
-		if building==null or building.get("hp",0)<=0 or building.build<1.0:
-			t.trains.erase(tr)
-			continue
-		tr.remain-=dt
-		if tr.remain>0:continue
-		var muster=building.rally
-		var u=unit(t,str(tr.role),building.p)
-		u.task="patrol"
-		t.trains.erase(tr)
-		_assign_formation(t)
-		if muster!=null:troops.send(self,t,[u],"march",muster)
-		emit("ring",u.p,0.6,"",t.id)
-		if t.id==viewer:
-			notice(unit_label(t,tr.role)+" 已编入守军",viewer)
-			audio("finish")
+	return production._train(t,dt)
 
 func cancel_training(t:Dictionary,index:int)->String:
-	# The visible queue is ordered with active camp jobs first, followed by
-	# paid orders waiting for an available camp. Cancelling either entry removes
-	# the reservation and refunds its quoted production cost in full.
-	if index<0:return "无效的训练队列项"
-	var role:String=""
-	if index<t.trains.size():
-		var active:Dictionary=t.trains[index]
-		role=str(active.get("role","sword"))
-		t.trains.remove_at(index)
-	else:
-		var queued_index:int=index-t.trains.size()
-		if queued_index<0 or queued_index>=t.train_queue.size():return "训练队列项已失效"
-		var queued:Dictionary=t.train_queue[queued_index]
-		role=str(queued.get("role","sword"))
-		t.train_queue.remove_at(queued_index)
-	var refund:=price(t,role)
-	for j in refund.size():t.res[j]+=refund[j]
-	if t.id==viewer:
-		notice("已取消训练 · "+unit_label(t,role),t.id)
-		audio("coin")
-	return ""
+	return production.cancel_training(t,index)
 
 func _lord(t:Dictionary,u:Dictionary,dt:float):
 	if t.recruit==null:
@@ -1941,25 +1202,7 @@ func _kingdom(t:Dictionary,dt:float):
 		mist.remain-=dt
 		mist.cool=maxf(0.0,mist.get("cool",0.0)-dt)
 		if mist.remain<=0:t.mist_fields.erase(mist)
-	for b in t.buildings:
-		if b.kind!="wall" or not b.get("gate",false) or not b.get("auto_gate",false):continue
-		if b.get("open",false) and b.get("passage_until",0.0)>0.0 and elapsed>=b.passage_until:
-			var occupied=false
-			for u in t.people:
-				# Resource workers can pause beside a gate while harvesting. They do
-				# not represent a passage in progress, so only builders and moving
-				# units keep an automatic gate open.
-				if u.kind=="worker" and u.task not in ["build","mend"]:continue
-				if not u.away and u.p.distance_to(b.p)<78.0:
-					occupied=true
-					break
-			if occupied:
-				b.passage_until=elapsed+0.75
-			else:
-				b.open=false
-				b.passage_until=0.0
-				field.set_solid(absolute(t.id,b.tile),true)
-				rebuild_paths(t)
+	construction.update_gates(t)
 	for k in t.cool.keys():t.cool[k]=0.0 if t.cool[k]<=dt+0.0001 else t.cool[k]-dt
 	for k in t.hero_cool.keys():t.hero_cool[k]=0.0 if t.hero_cool[k]<=dt+0.0001 else t.hero_cool[k]-dt
 	_advance_research(t,dt)
@@ -1990,74 +1233,10 @@ func _kingdom(t:Dictionary,dt:float):
 		if meadow:troops.plan(self,t,dt)
 
 func _auto_workers(t:Dictionary,dt:float):
-	if t.race not in [0,2,3]:return
-	if not t.get("worker_auto",true):
-		t.worker_pause="自动招募已关闭"
-		return
-	t.worker_ring_angle=fmod(t.worker_ring_angle+dt*TAU/8.0,TAU)
-	t.worker_ring_flash=maxf(0.0,t.worker_ring_flash-dt)
-	t.worker_timer-=dt
-	t.worker_ring=clampf(1.0-t.worker_timer/8.0,0.0,1.0)
-	if t.worker_timer>0:
-		t.worker_pause=""
-		return
-	if t.res[3]<2 or not has_room(t):
-		t.worker_timer=0.0
-		t.worker_ring=1.0
-		t.worker_pause="需要 2 粮食" if t.res[3]<2 else "人口已满"
-		return
-	var hall=first(t,"hall")
-	if hall==null:
-		t.worker_pause="等待主城"
-		return
-	t.worker_pause=""
-	t.res[3]-=2
-	var v=unit(t,"worker",hall.p+Vector2(rng.randf_range(-28,28),rng.randf_range(25,48)))
-	v.labor=_pick_work(t,v)
-	_find_job(t,v)
-	t.worker_ring=0.0
-	t.worker_ring_flash=0.65
-	t.worker_timer=8.0
-	if t.id==viewer:notice(("农民" if t.race==0 else "牧兽工")+"自动加入队列",t.id)
+	return economy._auto_workers(t,dt)
 
 func _special_buildings(t:Dictionary,dt:float):
-	# A tree seedling has three stages. Progress remains visible to the
-	# renderer and a destroyed seedling is removed without refunding resources.
-	for item in t.tree_queue.duplicate():
-		var b=item.get("b",null)
-		if b==null or b.get("hp",0)<=0:
-			t.tree_queue.erase(item)
-			continue
-		item.remain-=dt
-		var progress=clampf(1.0-item.remain/12.0,0.0,1.0)
-		item.stage=1 if progress<0.34 else (2 if progress<0.72 else 3)
-		b.tree_stage=item.stage
-		b.build=progress
-		b.hp=maxi(1,roundi(b.max*maxf(0.25,progress)))
-		if item.remain>0:continue
-		b.build=1.0
-		b.hp=b.max
-		t.count[b.kind]=t.count.get(b.kind,0)+1
-		t.tree_queue.erase(item)
-		emit("ring",b.p,0.9,"",t.id)
-		if t.id==viewer:notice("树苗已成长为 "+R.NAME.get(b.kind,b.kind),t.id)
-	# Undead channels can be interrupted by destroying the foundation. The
-	# unfinished building stays in place until the channel ends.
-	for item in t.underground_queue.duplicate():
-		var b=item.get("b",null)
-		if b==null or b.get("hp",0)<=0:
-			t.underground_queue.erase(item)
-			continue
-		item.remain-=dt
-		b.build=clampf(1.0-item.remain/9.0,0.0,1.0)
-		b.hp=maxi(1,roundi(b.max*maxf(0.25,b.build)))
-		if item.remain>0:continue
-		b.build=1.0
-		b.hp=b.max
-		t.count[b.kind]=t.count.get(b.kind,0)+1
-		t.underground_queue.erase(item)
-		emit("ring",b.p,0.9,"",t.id)
-		if t.id==viewer:notice("地下召唤完成 · "+R.NAME.get(b.kind,b.kind),t.id)
+	return construction._special_buildings(t,dt)
 
 func step():
 	if winner>=0:return
@@ -2100,11 +1279,10 @@ func apply_command(order) -> Result:
 	match p.category:
 		"training":
 			var quote=p.get("quote_key",k)
-			reason=can(t,quote)
-			if reason!="":
-				code=Production.training_error(self,t,Content.get_unit_def(k))
-			else:
-				Production.enqueue(self,t,k,quote)
+			code=production.check_training(t,quote)
+			if code!=&"ok":
+				return Result.new(code,production.training_message(t,quote,code))
+			production.enqueue(t,k,quote)
 		"building":
 			reason=build(t,k,Vector2i(x,y))
 			code=&"cannot_build"
