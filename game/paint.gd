@@ -1,22 +1,28 @@
 @tool
 extends Node2D
+const LabelWidget=preload("res://game/presentation/widgets/label_widget.gd")
+const GaugeWidget=preload("res://game/presentation/widgets/progress_bar.gd")
 ## Shared drawing language for the map, command deck and title screen.
-const R = preload("res://game/rules.gd")
-const INK := Color("102137")
-const EDGE := Color("0a172b")
-const PAPER := Color("fff0cc")
-const FOAM := Color("f6fcff")
-const MUTED := Color("adc7d6")
-const GOLD := Color("ffcf74")
-const CYAN := Color("74eadf")
-const DIM := Color("33516a")
-const RUST := Color("b36136")
-const MOSS := Color("a2e87c")
-const DANGER := Color("ff9076")
-const TXT := preload("res://art/type/pixel.ttf")
+const Palette=preload("res://game/presentation/theme/palette.gd")
+const R=Palette.R
+const INK=Palette.INK
+const EDGE=Palette.EDGE
+const PAPER=Palette.PAPER
+const FOAM=Palette.FOAM
+const MUTED=Palette.MUTED
+const GOLD=Palette.GOLD
+const CYAN=Palette.CYAN
+const DIM=Palette.DIM
+const RUST=Palette.RUST
+const MOSS=Palette.MOSS
+const DANGER=Palette.DANGER
+const TXT=Palette.TXT
 var textures:Dictionary={}
 var app
 var time:=0.0
+var measure_layout=false
+var text_boxes=[]
+var bar_boxes=[]
 
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -76,14 +82,7 @@ func icon(key:String,p:Vector2,size:float=27,tint:Color=Color.WHITE):
 	else:picture(key,p,size/tex(key).get_width(),tint)
 
 func label(s:String,p:Vector2,size:=16,col:=FOAM,align:=0,outline:=0,line_col:=INK,max_w:float=-1.0):
-	# Use a baseline so UI remains stable when numbers change.
-	if s.is_empty():return
-	var width=TXT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
-	var start=p.round()
-	if align==1:start.x-=roundf(width*0.5)
-	elif align==2:start.x-=width
-	if outline>0:draw_string_outline(TXT,start,s,HORIZONTAL_ALIGNMENT_LEFT,max_w,size,outline,line_col)
-	draw_string(TXT,start,s,HORIZONTAL_ALIGNMENT_LEFT,max_w,size,col)
+	LabelWidget.label(self,s,p,size,col,align,outline,line_col,max_w)
 
 func banner_text(s:String,p:Vector2,size:int,col:Color=GOLD):
 	label(s,p+Vector2(0,5),size,Color("713831"),1,9,EDGE)
@@ -109,12 +108,7 @@ func panel(r:Rect2,fill:=Color("183148"),edge:=Color("8a6946"),shade:=true):
 	box(r.position.x+10,r.position.y+6,r.size.x-20,2,Color(0.9,1,1,0.09))
 
 func gauge(r:Rect2,f:float,col:Color,bg:=EDGE):
-	cutbox(r,bg,2)
-	var length=roundf((r.size.x-4)*clampf(f,0.0,1.0))
-	if length>0:
-		box(r.position.x+2,r.position.y+2,length,r.size.y-4,col.darkened(0.27))
-		box(r.position.x+2,r.position.y+2,length,r.size.y-6,col)
-		box(r.position.x+2,r.position.y+2,length,2,col.lightened(0.30))
+	GaugeWidget.gauge(self,r,f,col,bg)
 
 func crown(p:Vector2,scale_factor:float=1.0):
 	draw_set_transform(p,0,Vector2.ONE*scale_factor)

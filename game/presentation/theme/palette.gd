@@ -1,0 +1,15 @@
+@tool
+extends RefCounted
+const R = preload("res://game/rules.gd")
+const INK := Color("102137")
+const EDGE := Color("0a172b")
+const PAPER := Color("fff0cc")
+const FOAM := Color("f6fcff")
+const MUTED := Color("adc7d6")
+const GOLD := Color("ffcf74")
+const CYAN := Color("74eadf")
+const DIM := Color("33516a")
+const RUST := Color("b36136")
+const MOSS := Color("a2e87c")
+const DANGER := Color("ff9076")
+const TXT := preload("res://art/type/pixel.ttf")

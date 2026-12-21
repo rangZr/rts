@@ -8,7 +8,18 @@ GAME = ROOT / "game"
 CORE = {"match.gd", "rules.gd", "tactics.gd", "content_registry.gd"}
 TREE = r"\b(?:get_tree\s*\(|Input\b|DisplayServer\b|InputEvent\w*\b)"
 VIEW = r"\b(?:Node2D|CanvasItem|Control|HUD|draw_\w+)\b"
-MUTATION = r"\b(?:\w+\.)*(?:teams|units|people|buildings)\b[^;\n]*?(?:[+\-*/]?=(?!=)|\.(?:append|clear|erase|remove_at|insert|pop_back|push_back)\s*\()"
+MUTATION = r"\b(?:\w+\.)*(?:teams|units|people|buildings)\b[^;\n]*?(?:(?<![=!<>])[+\-*/]?=(?!=)|\.(?:append|clear|erase|remove_at|insert|pop_back|push_back)\s*\()"
+
+
+# Preserve resource paths, ignore quoted UI prose and trailing comments.
+TOKEN = re.compile(r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#.*)""")
+
+
+def code_line(line):
+    def token(match):
+        value = match[0]
+        return value if not value.startswith("#") and ("game/" in value or ".gd" in value) else " "
+    return TOKEN.sub(token, line)
 
 
 def violations(path, source):
@@ -23,18 +34,38 @@ def violations(path, source):
     if layer == "content":
         checks.extend([(r"game/(?:domain|application|presentation|infrastructure|app)/|\bMatchState\b|game/(?:hud|match)\.gd", "runtime dependency in content"),
                        (VIEW, "view in content")])
+    if path == "hud.gd" or path.startswith(("presentation/hud/", "presentation/screens/")):
+        checks.append((r"\b(?:app\.world|MatchState|BattleSession|[a-z_]+\.session\b)|game/(?:match\.gd|domain/)", "HUD must read only a detached model"))
     if layer == "presentation":
         checks.append((MUTATION, "write to simulation collection"))
     if layer == "application":
         checks.append((r"game/(?:presentation|infrastructure|app)/", "application dependency"))
     for line_no, line in enumerate(source.splitlines(), 1):
-        code = line.split("#", 1)[0]
+        code = code_line(line)
         for pattern, label in checks:
             if re.search(pattern, code):
                 yield f"{path}:{line_no}: {label}"
 
 
+def self_test():
+    examples = [
+        ("content/text.gd", 'const tip="HUD area"', False),
+        ("content/catalog.gd", 'const Hud=preload("res://game/hud.gd")', True),
+        ("content/units.gd", "var node: HUD", True),
+        ("domain/combat.gd", 'var x=load("res://game/presentation/widgets/x.gd")', True),
+        ("domain/example.gd", "Input.is_mouse_button_pressed(1)", True),
+        ("presentation/ui.gd", "if state.teams[0].age==1: return", False),
+        ("presentation/ui.gd", "state.teams[0].res[0]-=1", True),
+        ("presentation/ui.gd", "state.buildings.clear()", True),
+        ("presentation/hud/info.gd", "var t=app.world.teams[0]", True),
+    ]
+    for path, line, expected in examples:
+        if bool(list(violations(path, line))) != expected:
+            raise AssertionError(f"scanner regression: {line}")
+
+
 def main():
+    self_test()
     sources = sorted(GAME.rglob("*.gd"))
     problems = []
     for file in sources:

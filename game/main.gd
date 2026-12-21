@@ -38,6 +38,7 @@ const START_CAM=Vector2(-840,552)
 const START_ZOOM=0.585
 const VIEW=Vector2(1280,720)
 const FOOT=Vector2(0,36)
+const HudInputs=preload("res://game/app/hud_inputs.gd")
 var world
 var ui
 var actors
@@ -100,7 +101,7 @@ func _ready():
 	$Archipelago.connect_layers(self)
 	overlay=$Interface
 	ui=$Interface/HUD
-	ui.app=self
+	ui.present(world.session.read_view(HudInputs.capture(self)))
 	if not OS.get_cmdline_args().has("--embed-parent-window"):
 		DisplayServer.window_set_min_size(Vector2i(960,540))
 	audio.track("harbour")
@@ -326,7 +327,7 @@ func _process(dt):
 	for sound in world.sounds:audio.fx(sound)
 	world.sounds.clear()
 	if not audio.on or not audio.music_on:audio.track("")
-	ui.queue_redraw()
+	ui.present(world.session.read_view(HudInputs.capture(self)))
 	if ui.hit(mouse)!="":Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 	elif pan:Input.set_default_cursor_shape(Input.CURSOR_DRAG)
 	elif placement!="" or flag_mode:Input.set_default_cursor_shape(Input.CURSOR_CROSS)
@@ -974,10 +975,10 @@ func card(section:int,i:int)->String:
 	if section==3 and world!=null:
 		var tech_cards=["human_engineering","human_military_discipline","human_royalty","human_engineering","human_military_discipline","human_royalty","human_engineering","human_military_discipline","human_royalty","final_verdict"] if world.teams[world.viewer].race==0 else ["wealth","navy","arcana","final_verdict"]
 		return tech_cards[i] if i>=0 and i<tech_cards.size() else ""
-	if section<0 or section>=R.DECK.size() or i<0 or i>=R.DECK[section].size():return ""
 	if section==2 and world!=null:
 		var roster:Array=Content.roster(world.teams[world.viewer].race)
 		return str(roster[i]) if i>=0 and i<roster.size() else ""
+	if section<0 or section>=R.DECK.size() or i<0 or i>=R.DECK[section].size():return ""
 	var k=R.DECK[section][i]
 	return k
 

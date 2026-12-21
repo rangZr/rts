@@ -9,7 +9,8 @@ const ReadModel=preload("battle_read_model.gd")
 const R=preload("res://game/rules.gd")
 signal resolved(command, result, ai)
 var _source: WeakRef
-var view: ReadModel
+var view: ReadModel:
+	get:return read_view()
 var router=Router.new()
 var _sequences=[0,0,0,0]
 var _accumulator=0.0
@@ -18,7 +19,9 @@ func _init(state):
 	_source=weakref(state)
 	state.ai.order=ai_order
 	state.ai.squad=ai_squad
-	view=ReadModel.new(state)
+
+func read_view(ui: Dictionary={}) -> ReadModel:
+	return ReadModel.new(_source.get_ref(),ui)
 
 func tick() -> int:
 	return _source.get_ref().turn
