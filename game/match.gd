@@ -862,7 +862,7 @@ func can(t:Dictionary,k:String)->String:
 	var definition=Content.get_unit_def(requested)
 	k=mechanic_key(requested)
 	if winner>=0:return "战斗已经结束"
-	if requested in R.ALL_LANDMARK_KEYS:
+	if Content.get_landmark_def(requested)!=null:
 		var landmark=Content.get_landmark_def(requested)
 		if landmark==null:return "未知地标"
 		if int(landmark.race)!=t.race:return "该地标不属于当前种族"
@@ -1066,17 +1066,10 @@ func _closest(t:Dictionary,list:Array,point:Vector2=Vector2.INF):
 			found=u
 	return found
 
-func apply_command(order) -> Result:
-	var team=teams[order.player_slot]
-	var unit_def=Content.get_unit_def(order.command_id)
-	var reason=can(team,unit_def.id)
-	if reason!="":
-		return Result.new(Production.training_error(self,team,unit_def),reason)
-	Production.enqueue(self,team,unit_def.id)
-	return Result.new()
-
 func command(t:Dictionary,k:String,target=null)->String:
-	if k=="human_spearman":return session.order(t.id,k).text
+	return session.order(t.id,k,int(target.x) if target!=null else 0,int(target.y) if target!=null else 0,target==null).text
+
+func _resolve_action(t:Dictionary,k:String,target=null)->String:
 	var requested:=str(k)
 	var definition=Content.get_unit_def(requested)
 	k=mechanic_key(requested)
@@ -1095,16 +1088,6 @@ func command(t:Dictionary,k:String,target=null)->String:
 		t.flagged=true
 		_assign_formation(t)
 		emit("ring",t.flag,0.75,"",t.id)
-	elif definition!=null or k in R.TROOPS:
-		# All four races use the same paid production queue. A training order
-		# reserves military population and leaves civilian workers untouched.
-		spend(t,requested)
-		t.train_queue.append({"role":requested if definition!=null else k,"summon":t.race in [1,3]})
-		_train(t,0.0)
-		if t.id==viewer:
-			notice(unit_label(t,requested if definition!=null else k)+"已加入训练队列",t.id)
-		if t.id==viewer:audio("coin")
-		return ""
 	elif k in R.SKILLS or k in ["human_engineering","human_military_discipline","human_royalty","final_verdict"]:
 		return enqueue_research(t,k)
 	elif k=="crown":
@@ -1119,7 +1102,7 @@ func command(t:Dictionary,k:String,target=null)->String:
 		b.hp=mini(b.hp+115,b.max)
 		emit("heal",b.p,0.8,"",t.id)
 	elif k in ["thunder","meteor","verdict"]:_cast(t,k)
-	elif k in R.ALL_LANDMARK_KEYS:return start_landmark(t,k,target)
+	elif Content.get_landmark_def(k)!=null:return start_landmark(t,k,target)
 	elif k=="soulmist":
 		t.soul-=30
 		t.cool["soulmist"]=30.0
@@ -1731,7 +1714,7 @@ func _dent(t:Dictionary,b:Dictionary,dmg:int):
 		return
 	b.hp=0
 	if b.build>=1:t.count[b.kind]=maxi(0,count(t,b.kind)-1)
-	if b.kind in R.ALL_LANDMARK_KEYS:
+	if Content.get_landmark_def(b.kind)!=null:
 		var landmark_state=t.landmarks.get(b.kind,{})
 		if str(landmark_state.get("state",""))=="constructing":
 			t.landmark_build=null
@@ -1905,7 +1888,7 @@ func _ai_build(t:Dictionary,k:String)->bool:
 	choices.sort_custom(func(a,b):return a[0]<b[0])
 	for opt in choices.slice(0,8):
 		chosen=opt[1]
-		if build(t,k,chosen)=="":return true
+		if session.ai_order(t.id,k,chosen.x,chosen.y).ok:return true
 	return false
 
 func _ai(t:Dictionary,dt:float):
@@ -1928,27 +1911,27 @@ func _ai(t:Dictionary,dt:float):
 			if _ai_build(t,k):break
 	if t.army<(10 if meadow else 5) and t.villagers>3 and (phase<3 or mode==1):
 		var type="bow" if idx==2 else ("raider" if idx==1 else "mage")
-		if command(t,type)!="":command(t,"sword")
+		if not session.ai_order(t.id,type).ok:session.ai_order(t.id,"sword")
 	if elapsed>48 and phase<3:
 		if t.race==0:
-			if t.age<2 and t.landmark_build==null:command(t,"human_ironworks" if idx%2==0 else "human_knight_order")
-			elif t.age<3 and t.landmark_build==null:command(t,"human_royal_court" if idx%2==0 else "human_cathedral")
+			if t.age<2 and t.landmark_build==null:session.ai_order(t.id,"human_ironworks" if idx%2==0 else "human_knight_order")
+			elif t.age<3 and t.landmark_build==null:session.ai_order(t.id,"human_royal_court" if idx%2==0 else "human_cathedral")
 			var human_branch=["human_engineering","human_military_discipline","human_royalty"][idx%3]
-			if t.tech.get(human_branch,0)<3:command(t,human_branch)
+			if t.tech.get(human_branch,0)<3:session.ai_order(t.id,human_branch)
 		else:
 			var race_landmarks:Array=R.RACE_LANDMARK_KEYS[t.race]
-			if t.level<2 and t.landmark_build==null:command(t,race_landmarks[idx%2])
-			elif t.level<3 and t.landmark_build==null:command(t,race_landmarks[2+idx%2])
+			if t.level<2 and t.landmark_build==null:session.ai_order(t.id,race_landmarks[idx%2])
+			elif t.level<3 and t.landmark_build==null:session.ai_order(t.id,race_landmarks[2+idx%2])
 			var branch=["wealth","navy","wealth","arcana"][idx]
-			if t.tech[branch]<3:command(t,branch)
-			elif t.level<3:command(t,"crown")
-			elif t.tech.arcana<3:command(t,"arcana")
+			if t.tech[branch]<3:session.ai_order(t.id,branch)
+			elif t.level<3:session.ai_order(t.id,"crown")
+			elif t.tech.arcana<3:session.ai_order(t.id,"arcana")
 	if t.cast==null:
 		var confidence=0.7 if phase==3 else 0.48
 		if mode==2 and elapsed<2+t.id:return
 		if rng.randf()<confidence or boss<300:
 			var spell="meteor" if (rng.randf()<0.45 or idx==3) else "thunder"
-			if command(t,spell)!="":command(t,"meteor" if spell=="thunder" else "thunder")
+			if not session.ai_order(t.id,spell).ok:session.ai_order(t.id,"meteor" if spell=="thunder" else "thunder")
 
 func _kingdom(t:Dictionary,dt:float):
 	_auto_workers(t,dt)
@@ -2104,50 +2087,82 @@ func is_player(i:int)->bool:
 	return (humans & (1<<i))!=0
 
 func apply_order(slot:int,k:String,x:int=0,y:int=0)->String:
-	if not is_player(slot) or winner>=0:return ""
-	var t=teams[slot]
-	if k.begins_with("wall~"):
-		var bits=k.split("~")
-		if bits.size()!=5 or not bits[1].is_valid_int() or not bits[2].is_valid_int() or not bits[3].is_valid_int() or not bits[4].is_valid_int():return "无效城墙指令"
-		return build_wall(t,_wall_tiles(Vector2i(int(bits[1]),int(bits[2])),Vector2i(int(bits[3]),int(bits[4]))))
-	if k.contains("~"):return troops.receive(self,t,k,x,y)
+	return session.order(slot,k,x,y).text
+
+func apply_command(order) -> Result:
+	var t=teams[order.player_slot]
+	var k=String(order.command_id)
+	var p=order.payload
+	var x=int(p.get("x",0))
+	var y=int(p.get("y",0))
+	var reason=""
+	var code: StringName=&"unavailable"
+	match p.category:
+		"training":
+			var quote=p.get("quote_key",k)
+			reason=can(t,quote)
+			if reason!="":
+				code=Production.training_error(self,t,Content.get_unit_def(k))
+			else:
+				Production.enqueue(self,t,k,quote)
+		"building":
+			reason=build(t,k,Vector2i(x,y))
+			code=&"cannot_build"
+		"landmark":
+			reason=_resolve_action(t,k,null if p.get("auto_site",false) else Vector2i(x,y))
+			code=&"landmark_unavailable"
+		"wall":
+			var cells=p.ids
+			reason=build_wall(t,_wall_tiles(Vector2i(cells[0],cells[1]),Vector2i(cells[2],cells[3])))
+			code=&"invalid_wall"
+		"squad":
+			reason=troops.receive(self,t,k,p.ids,x,y)
+			code=&"invalid_target"
+		_:
+			reason=_execute_action(t,k,x,y)
+			if k=="cancel_train":code=&"invalid_queue_index"
+			if k=="recruit":code=&"retired_command"
+	return Result.new() if reason=="" else Result.new(code,reason)
+
+func _execute_action(t:Dictionary,k:String,x:int,y:int)->String:
 	match k:
-		"move":
-			riding[slot]=Vector2(clampi(x,-1,1),clampi(y,-1,1))
-			return ""
+		"move":riding[t.id]=Vector2(clampi(x,-1,1),clampi(y,-1,1))
 		"go":
 			if not direct(t,Vector2(x,y)):return "领主可在自己的岛上骑行"
-			return ""
-		"party":
-			t.party=clampi(t.party+clampi(x,-1,1),1,5)
-			return ""
-		"rally":return command(t,k,Vector2(x,y))
-		"recruit":
-			if x==0:return command(t,k)
-			for w in t.wanderers:
-				if w.id==x:return command(t,k,w)
-			return "这位流民已经加入"
+		"party":t.party=clampi(t.party+clampi(x,-1,1),1,5)
+		"rally":return _resolve_action(t,k,Vector2(x,y))
 		"cancel_train":return cancel_training(t,x)
-		_:
-			if k in R.DECK[0] or k in R.DECK[1] or k=="outpost":return build(t,k,Vector2i(x,y))
-			if k in R.ALL_LANDMARK_KEYS:return command(t,k,Vector2i(x,y))
-			# Unit cards use their immutable ContentRegistry IDs. Keep the legacy
-			# mechanic keys below for old saves and hotkeys, while accepting every
-			# faction's eight content IDs through the same production path.
-			if Content.get_unit_def(k)!=null or k in R.COMMAND or k in R.ALL_LANDMARK_KEYS or k in R.DECK[2] or k in R.HUMAN_V2_KEYS or k in R.DECK[3] or k in ["human_engineering","human_military_discipline","human_royalty","final_verdict"]:return command(t,k)
-	return "无效指令"
+		"hero1","hero2","hero3":return hero_cast(t,int(k.right(1)))
+		"gate","gate_toggle","gate_auto":
+			var wall=lookup.get(x)
+			if wall==null or wall.team!=t.id or wall.kind!="wall":return "先选中己方城墙"
+			if k=="gate":return make_gate(t,wall)
+			if not wall.gate:return "先选中己方城门"
+			if k=="gate_toggle":toggle_gate(t,wall)
+			else:toggle_gate_auto(t,wall)
+		"worker_auto_toggle","focus_next":
+			if t.race not in [0,2]:return "当前种族不适用"
+			if k=="worker_auto_toggle":
+				t.worker_auto=not t.worker_auto
+				notice("自动劳动力"+("已开启" if t.worker_auto else "已关闭"),t.id)
+			else:
+				var focuses=["balanced","gold","wood","ore","food"]
+				t.labor_focus=focuses[(focuses.find(t.labor_focus)+1)%focuses.size()]
+				notice("劳动力焦点 · "+t.labor_focus,t.id)
+		_:return _resolve_action(t,k)
+	return ""
 
 func network_step(mask:int,orders:Array):
+	var protocol=preload("res://game/infrastructure/net/protocol.gd")
+	return session.network_step(mask,protocol.decode(orders,session))
+
+func update_humans(mask:int):
 	if humans!=mask:
 		for i in 4:
 			if is_player(i) and not mask&(1<<i):
 				riding[i]=Vector2.ZERO
 				notice(R.LORDS[i]+"离开，电脑接管",i)
 		humans=mask
-	for item in orders:
-		var reason=apply_order(item[0],item[1],item[2],item[3])
-		if reason!="" and item[0]==viewer:complaints.append(reason)
-	step()
 
 func fingerprint()->int:
 	var values=[turn,boss,phase,winner,rng.state,monsters.size(),shots.size(),serial]

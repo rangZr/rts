@@ -674,7 +674,7 @@ func _production_selection(building_kind:String):
 	var gap:=4.0
 	for i in roster.size():
 		var card_x:=204.0+i*(card_width+gap)
-		var title=game.session.view.production_card(home.id,roster[i]).name if roster[i]=="human_spearman" else game.unit_label(home,roster[i])
+		var title=game.session.view.production_card(home.id,roster[i]).name
 		_card(roster[i],Rect2(card_x,586,card_width,78),str(i+1),true,title)
 	var queue=[]
 	for tr in home.trains:
@@ -876,7 +876,7 @@ func _tooltip():
 	elif k.begins_with("cancel_train"):
 		title="取消生产"
 		detail="点击取消这条训练订单并退还全部费用。"
-	elif k=="human_spearman":
+	elif Content.get_unit_def(k)!=null:
 		var card=game.session.view.production_card(home.id,k)
 		title=card.name
 		detail=card.description

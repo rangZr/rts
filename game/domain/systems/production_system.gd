@@ -16,10 +16,10 @@ static func training_error(state, team, unit) -> StringName:
 		if team.res[j]<price[j]: return &"insufficient_resources"
 	return &"unavailable"
 
-static func enqueue(state, team, id: String):
+static func enqueue(state, team, id: String, quote: String):
 	var unit=Catalog.get_unit_def(id)
-	state.spend(team,unit.id)
-	team.train_queue.append({"role":unit.id,"summon":team.race in [1,3]})
+	state.spend(team,quote)
+	team.train_queue.append({"role":quote,"summon":team.race in [1,3]})
 	state._train(team,0.0)
 	if team.id==state.viewer:
 		state.notice(unit.name+"已加入训练队列",team.id)

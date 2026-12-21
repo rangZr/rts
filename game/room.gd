@@ -2,9 +2,9 @@ extends RefCounted
 ## Opt-in LAN room. The host alone orders input events and advances the 20 Hz clock.
 ## A peer can submit actions for its assigned seat only. No object deserialization.
 const PORT=24931
-const VERSION="TIDE4"
+const Protocol=preload("res://game/infrastructure/net/protocol.gd")
+const VERSION=Protocol.VERSION
 var map_id:=0
-const R=preload("res://game/rules.gd")
 var host:=false
 var status:="offline"
 var problem:=""
@@ -135,27 +135,13 @@ func _drop(id:int):
 	mask&=~(1<<id)
 	if status=="lobby":_lobby()
 
-func _valid(k:String)->bool:
-	if k.contains("~"):
-		var v=k.split("~")
-		if v[0]=="wall":
-			if v.size()!=5:return false
-			for i in range(1,5):
-				if not v[i].is_valid_int() or v[i].length()>8:return false
-			return true
-		if v.size()>65 or not v[0] in preload("res://game/tactics.gd").OPS:return false
-		for i in range(1,v.size()):
-			if not v[i].is_valid_int() or v[i].length()>8:return false
-		return true
-	return k=="outpost" or k in ["move","go","party"] or k in R.COMMAND or k in R.ALL_LANDMARK_KEYS or k in R.HUMAN_V2_KEYS or k in R.DECK[0] or k in R.DECK[1] or k in R.DECK[2] or k in R.DECK[3]
-
 func issue(k:String,x:int=0,y:int=0):
-	if status!="playing" or not _valid(k):return
+	if status!="playing" or not Protocol.valid_token(k):return
 	if host:_queue(slot,k,x,y)
 	elif links.has(0):_send(links[0],"ASK %s %d %d"%[k,x,y])
 
 func _queue(id:int,k:String,x:int,y:int):
-	if not _valid(k) or x < -1000000 or y < -1000000 or x>1000000 or y>1000000:return
+	if not Protocol.valid_token(k) or x < -1000000 or y < -1000000 or x>1000000 or y>1000000:return
 	var n=0
 	for v in queue:
 		if v[0]==id:n+=1
@@ -201,7 +187,7 @@ func _receive(id:int,p:Dictionary,line:String):
 				return
 			var batch=[]
 			for i in range(4,n,4):
-				if not _valid(v[i+1]):continue
+				if not Protocol.valid_token(v[i+1]):continue
 				batch.append([clampi(int(v[i]),0,3),v[i+1],clampi(int(v[i+2]),-1000000,1000000),clampi(int(v[i+3]),-1000000,1000000)])
 			pending.append([clampi(int(v[2]),1,15),batch,int(v[3])])
 			tick+=1
@@ -254,7 +240,7 @@ func advance(game):
 	if status!="playing" or game.winner>=0:return
 	if host:
 		tick+=1
-		game.network_step(mask,queue)
+		game.session.network_step(mask,Protocol.decode(queue,game.session))
 		var verify=game.fingerprint() if tick%40==0 or game.winner>=0 else -1
 		var line="STEP %d %d %d"%[tick,mask,verify]
 		for action in queue:line+=" %d %s %d %d"%action
@@ -264,7 +250,7 @@ func advance(game):
 		for j in mini(12,pending.size()):
 			var data=pending.pop_front()
 			mask=data[0]
-			game.network_step(mask,data[1])
+			game.session.network_step(mask,Protocol.decode(data[1],game.session))
 			if data[2]!=-1 and data[2]!=game.fingerprint():
 				fail("战局不同步，请使用相同版本重新开局")
 				return

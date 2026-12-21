@@ -2,7 +2,7 @@ extends Node2D
 
 const R = preload("res://game/rules.gd")
 const MatchState = preload("res://game/match.gd")
-const Content = preload("res://game/content_registry.gd")
+const Content = preload("res://game/content/catalog.gd")
 
 const Room = preload("res://game/room.gd")
 var lan=Room.new()
@@ -65,7 +65,6 @@ var mini_pan=false
 var sea_time=0.0
 var night_mix:=0.0
 var after:=0.0
-var accumulator=0.0
 var error=""
 var error_timer=0.0
 var last_hover=""
@@ -160,7 +159,6 @@ func _reset_flags():
 	last_scout=0
 	night_mix=0.0
 	aim_tracking=false
-	accumulator=0.0
 	stats=[false,false,false,false]
 	show_names=false
 	pause_back=""
@@ -276,11 +274,7 @@ func _process(dt):
 			lan.advance(world)
 			lag_warning=lag_warning+dt if previous==world.turn else 0.0
 		else:
-			accumulator+=dt
-			while accumulator>=R.STEP and world.winner<0:
-				if connected:lan.advance(world)
-				else:world.step()
-				accumulator-=R.STEP
+			world.session.advance_time(dt,lan.advance if connected else Callable())
 		if world.complaints.size()>0:
 			problem(world.complaints[-1])
 			world.complaints.clear()
@@ -404,21 +398,8 @@ func _close():
 
 func _button(code:String):
 	if code.is_empty() or code.begins_with("res"):return
-	if code=="worker_auto_toggle":
-		if world!=null and world.viewer>=0:
-			var policy_team=world.teams[world.viewer]
-			if policy_team.race in [0,2]:
-				policy_team.worker_auto=not policy_team.worker_auto
-				world.notice("自动劳动力"+("已开启" if policy_team.worker_auto else "已关闭"),world.viewer)
-		return
-	if code=="focus_next":
-		if world!=null and world.viewer>=0:
-			var focus_team=world.teams[world.viewer]
-			if focus_team.race in [0,2]:
-				var focuses=["balanced","gold","wood","ore","food"]
-				var at=focuses.find(str(focus_team.labor_focus))
-				focus_team.labor_focus=focuses[(at+1)%focuses.size()]
-				world.notice("劳动力焦点 · "+focus_team.labor_focus,world.viewer)
+	if code in ["worker_auto_toggle","focus_next"]:
+		if world!=null and world.viewer>=0:_order(code)
 		return
 	if code=="menu_start":
 		screen="mode_select"
@@ -564,7 +545,7 @@ func _act(k:String):
 		if selected==null or selected.kind!="wall" or selected.team!=world.viewer:
 			problem("先选中己方城墙")
 			return
-		var gate_err=world.make_gate(t,selected)
+		var gate_err=_order(k,selected.id)
 		if gate_err!="":problem(gate_err)
 		else:world.notice("城墙已改为城门",world.viewer)
 		return
@@ -572,17 +553,16 @@ func _act(k:String):
 		if selected==null or selected.kind!="wall" or not selected.get("gate",false) or selected.team!=world.viewer:
 			problem("先选中己方城门")
 			return
-		world.toggle_gate(t,selected)
+		_order(k,selected.id)
 		return
 	if k=="gate_auto":
 		if selected==null or selected.kind!="wall" or not selected.get("gate",false) or selected.team!=world.viewer:
 			problem("先选中己方城门")
 			return
-		world.toggle_gate_auto(t,selected)
+		_order(k,selected.id)
 		return
 	if k.begins_with("hero"):
-		var slot=int(k.right(1))
-		var hero_err=world.hero_cast(t,slot)
+		var hero_err=_order(k)
 		if hero_err!="":problem(hero_err)
 		return
 	if k.begins_with("lord_item"):
@@ -595,11 +575,11 @@ func _act(k:String):
 		cancel()
 		return
 	cancel()
-	var err=world.can(t,k)
-	if err!="":
-		problem(err)
-		return
-	if k in R.DECK[0]+R.DECK[1] or k=="outpost" or k in R.ALL_LANDMARK_KEYS:
+	if Content.get_building_def(k)!=null or Content.get_landmark_def(k)!=null:
+		var preview=world.can(t,k)
+		if preview!="":
+			problem(preview)
+			return
 		placement=k
 		_clear_selection()
 		if lens<0.30:_view(focus,START_ZOOM)
@@ -611,7 +591,7 @@ func _act(k:String):
 		if not viewbox(-70.0).has_point(t.base):_view(home_view(),START_ZOOM)
 		audio.fx("select")
 		return
-	err=_order(k)
+	var err=_order(k)
 	if err!="":problem(err)
 	elif k in R.TROOPS:
 		world.notice("兵营开始训练"+R.NAME[k],world.viewer)
@@ -995,7 +975,7 @@ func card(section:int,i:int)->String:
 		return tech_cards[i] if i>=0 and i<tech_cards.size() else ""
 	if section<0 or section>=R.DECK.size() or i<0 or i>=R.DECK[section].size():return ""
 	if section==2 and world!=null:
-		var roster:Array=Content.RACES[world.teams[world.viewer].race].roster
+		var roster:Array=Content.roster(world.teams[world.viewer].race)
 		return str(roster[i]) if i>=0 and i<roster.size() else ""
 	var k=R.DECK[section][i]
 	return k
@@ -1004,12 +984,12 @@ func card_count(section:int)->int:
 	if section==4:
 		return R.RACE_LANDMARK_KEYS[world.teams[world.viewer].race].size() if world!=null else 0
 	if section<0 or section>=R.DECK.size():return 0
-	if section==2 and world!=null:return Content.RACES[world.teams[world.viewer].race].roster.size()
+	if section==2 and world!=null:return Content.roster(world.teams[world.viewer].race).size()
 	if section==3 and world!=null:return 10 if world.teams[world.viewer].race==0 else 4
 	return R.DECK[section].size()
 
 func card_label(section:int,i:int,k:String)->String:
-	if section==4 and k in R.ALL_LANDMARK_KEYS:
+	if section==4 and Content.get_landmark_def(k)!=null:
 		var landmark=Content.get_landmark_def(k)
 		return str(landmark.name) if landmark!=null else k
 	if section==3 and world!=null:
@@ -1040,7 +1020,7 @@ func _order(k:String,x:int=0,y:int=0)->String:
 	if connected:
 		lan.issue(k,x,y)
 		return ""
-	return world.apply_order(world.viewer,k,x,y)
+	return world.session.order(world.viewer,k,x,y).text
 
 func _poll_lan(dt:float):
 	if lan.status=="offline" and lan.problem=="":return

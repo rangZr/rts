@@ -4,7 +4,6 @@ extends RefCounted
 const R=preload("res://game/rules.gd")
 const Content=preload("res://game/content/catalog.gd")
 const Valley=preload("res://game/valley.gd")
-const OPS=["march","attack","follow","capture","boss","stance","hold","rallycamp","wall"]
 const RANK={"spear":0,"sword":1,"raider":2,"lord":3,"bow":4,"mage":5,"monk":6}
 const FIGHTER=[155,20,69,1.05,218]
 var buckets={}
@@ -97,14 +96,10 @@ func site(g,t:Dictionary,k:String,c:Vector2i,paths:bool)->String:
 		if not access:return "请保留相邻建筑的出入口"
 	return ""
 
-func receive(g,t:Dictionary,k:String,x:int,y:int)->String:
-	var bits=k.split("~")
-	if bits.size()<2 or not bits[0] in OPS or bits.size()>65:return "无效指令"
-	var order=bits[0]
+func receive(g,t:Dictionary,order:String,ids:Array,x:int,y:int)->String:
 	var list=[]
 	var ids_seen={}
-	for i in range(1,bits.size()):
-		var id=int(bits[i])
+	for id in ids:
 		if ids_seen.has(id):continue
 		ids_seen[id]=true
 		var u=g.lookup.get(id)
@@ -567,7 +562,7 @@ func plan(g,t:Dictionary,dt:float):
 			if site.kind=="gold" and t.campaign==1 and g.elapsed<39:continue
 			if site.team==t.id and g.count(t,"outpost")==0 and g.elapsed>106 and g.can(t,"outpost")=="" and not t.buildings.any(func(b):return b.kind=="outpost"):
 				var place=g.cell(t.id,site.p+Vector2(270,177))
-				if g.check_site(t,"outpost",place)=="":g.build(t,"outpost",place)
+				if g.check_site(t,"outpost",place)=="":g.session.ai_order(t.id,"outpost",place.x,place.y)
 		if u.cmd=="attack" or u.cmd=="boss":continue
 		if u.p.distance_to(t.base)<700 and home<(1 if g.elapsed<35 else 2):
 			home+=1
@@ -576,14 +571,14 @@ func plan(g,t:Dictionary,dt:float):
 	if free.size()<2 and g.phase<3:return
 	if free.is_empty():return
 	if g.phase==3 or (t.campaign>1 and t.campaign%3==2):
-		send(g,t,free,"boss",Vector2.ZERO)
+		g.session.ai_squad(t.id,"boss",free)
 		t.campaign+=1
 		return
 	if t.campaign>0 and (t.campaign%4==3 or (t.id==1 and t.campaign==2)):
 		var target=g.teams[(t.id+(3 if t.id==1 else 1))%4]
 		var b=g.first(target,"camp")
 		if b==null:b=g.first(target,"hall")
-		send(g,t,free,"attack",b.p,b)
+		g.session.ai_squad(t.id,"attack",free,b.id)
 		t.campaign+=1
 		return
 	var dest=null
@@ -599,7 +594,7 @@ func plan(g,t:Dictionary,dt:float):
 			rank=d
 			dest=s
 	if dest!=null:
-		send(g,t,free,"capture",dest.p,dest)
+		g.session.ai_squad(t.id,"capture",free,dest.id)
 		t.campaign+=1
 
 # Local collision steering. Small corrections leave A* in charge of the route.
