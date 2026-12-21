@@ -4,13 +4,13 @@ extends "res://game/domain/systems/match_system.gd"
 const Valley=preload("res://game/valley.gd")
 
 func _make(t:Dictionary,k:String,c:Vector2i,ready:=false)->Dictionary:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var definition=Content.get_building_def(k)
 	if definition==null:definition=Content.get_landmark_def(k)
 	var sz=Vector2i(definition.footprint[0],definition.footprint[1])
 	var hp=definition.hp
 	var b={
-		"kind":k,"team":t.id,"id":state._new_id(),"tile":c,"p":state.spot(t.id,c,sz),
+		"kind":k,"team":t.id,"id":state.new_id(),"tile":c,"p":state.spot(t.id,c,sz),
 		"hp":hp if ready else int(hp*0.25),"max":hp,"build":1.0 if ready else 0.0,
 		"charge":state.rng.randf_range(1.4,4.2),"repair":0.0,"field":state.rng.randf(),"since":state.elapsed,"builder":0,
 		"cool":0.0,"ruin":0.0,"last_hit":-10.0,"gate":false,"open":false,"auto_gate":false,"passage_until":0.0
@@ -45,7 +45,7 @@ func _wall_tiles(a:Vector2i,b:Vector2i)->Array:
 	return out
 
 func _wall_accessible(t:Dictionary,tiles:Array)->bool:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if not state.meadow:return true
 	var changed=[]
 	for c in tiles:
@@ -89,7 +89,7 @@ func _anchor_reached(p:Vector2,seen:Dictionary)->bool:
 	return false
 
 func check_wall(t:Dictionary,tiles:Array)->String:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if not state.meadow:return "草地地图才能拖出城墙"
 	if tiles.is_empty():return "请选择城墙位置"
 	if tiles.size()>32:return "单次最多拖出 32 格城墙"
@@ -113,13 +113,13 @@ func check_wall(t:Dictionary,tiles:Array)->String:
 	return ""
 
 func _accessible(t:Dictionary,c:Vector2i,sz:Vector2i)->bool:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	# Flood-fill before placing. Never trap a worker or seal off an industry.
 	var free={}
 	for x in range(-10,10):
 		for y in range(-6,6):
 			var v=Vector2i(x,y)
-			if state.walkable(t,v) and not Rect2i(c,sz).has_point(v): free[v]=true
+			if state.movement.walkable(t,v) and not Rect2i(c,sz).has_point(v): free[v]=true
 	if free.size()<20:return false
 	var open=[free.keys()[0]]
 	free.erase(open[0])
@@ -135,7 +135,7 @@ func _accessible(t:Dictionary,c:Vector2i,sz:Vector2i)->bool:
 		for x in range(-1,footprint.x+1):
 			for y in range(-1,footprint.y+1):
 				var p=obj.tile+Vector2i(x,y)
-				if state.walkable(t,p) and not rect.has_point(p):
+				if state.movement.walkable(t,p) and not rect.has_point(p):
 					door=true
 					break
 			if door:break
@@ -143,24 +143,24 @@ func _accessible(t:Dictionary,c:Vector2i,sz:Vector2i)->bool:
 	return true
 
 func check_site(t:Dictionary,k:String,c:Vector2i,paths:=true)->String:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var sz=R.area(k)
 	var centre=state.spot(t.id,c,sz)
-	if k=="wood" and state._resource_nodes(t,"tree").all(func(node):return node.p.distance_to(centre)>300.0):return "伐木场必须建在树林附近"
-	if k=="mine" and state._resource_nodes(t,"ore").all(func(node):return node.p.distance_to(centre)>300.0):return "矿场必须建在矿石附近"
-	return state.troops.site(state,t,k,c,paths)
+	if k=="wood" and state.economy.resource_nodes(t,"tree").all(func(node):return node.p.distance_to(centre)>300.0):return "伐木场必须建在树林附近"
+	if k=="mine" and state.economy.resource_nodes(t,"ore").all(func(node):return node.p.distance_to(centre)>300.0):return "矿场必须建在矿石附近"
+	return site(t,k,c,paths)
 
 func build(t:Dictionary,k:String,c:Vector2i)->String:
-	var state=source.get_ref()
-	var err=state.can(t,k)
+	var state=_owner.get_ref()
+	var err=state.economy.can(t,k)
 	if err=="":err=check_site(t,k,c)
 	if err!="":return err
-	state.spend(t,k)
+	state.economy.spend(t,k)
 	var b=_make(t,k,c)
-	state.rebuild_paths(t)
+	state.movement.rebuild_paths(t)
 	if state.meadow:
 		for side in state.teams:
-			if side.id!=t.id:state.troops.reroute(state,side,b)
+			if side.id!=t.id:state.movement.reroute(side,b)
 	state.emit("dust",b.p,0.42)
 	if t.id==state.viewer:state.audio("build")
 	# Elves grow a planted tree building through three visible stages. Undead
@@ -181,11 +181,11 @@ func build(t:Dictionary,k:String,c:Vector2i)->String:
 		if dist<least:
 			builder=u
 			least=dist
-	if builder!=null:_construct(t,builder,b)
+	if builder!=null:assign_builder(t,builder,b)
 	return ""
 
 func build_wall(t:Dictionary,tiles:Array)->String:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var err=check_wall(t,tiles)
 	if err!="":return err
 	var cost=R.COST["wall"]
@@ -200,19 +200,19 @@ func build_wall(t:Dictionary,tiles:Array)->String:
 	# Place all sites first, then assign available farmers. This makes a
 	# dragged wall read as one construction job while preserving per-tile
 	# progress and deterministic LAN simulation.
-	state.rebuild_paths(t)
+	state.movement.rebuild_paths(t)
 	if t.race!=3:
 		for u in t.people:
 			if u.kind=="worker" and u.task not in ["build","return","escape","train","mend","safe"]:
-				state._find_job(t,u)
+				state.economy.find_job(t,u)
 	for side in state.teams:
-		if side.id!=t.id:state.rebuild_paths(side)
+		if side.id!=t.id:state.movement.rebuild_paths(side)
 	state.emit("dust",state.spot(t.id,tiles[0]),0.42)
 	if t.id==state.viewer:state.audio("build")
 	return ""
 
 func make_gate(t:Dictionary,b:Dictionary)->String:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if not state.meadow:return "草地地图才能建造城门"
 	if b==null or b.kind!="wall" or b.team!=t.id:return "请选择己方城墙"
 	# A foundation can be converted while the farmer is still building it.
@@ -228,12 +228,12 @@ func make_gate(t:Dictionary,b:Dictionary)->String:
 	b.auto_gate=true
 	b.passage_until=state.elapsed+2.0
 	state.field.set_solid(state.absolute(t.id,b.tile),false)
-	state.rebuild_paths(t)
+	state.movement.rebuild_paths(t)
 	state.emit("ring",b.p,0.7,"",t.id)
 	return ""
 
 func toggle_gate(t:Dictionary,b:Dictionary):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if not state.meadow or b==null or not b.get("gate",false):return
 	b.open=not b.get("open",false)
 	if b.open:
@@ -242,24 +242,24 @@ func toggle_gate(t:Dictionary,b:Dictionary):
 		b.auto_gate=false
 		b.passage_until=0.0
 	state.field.set_solid(state.absolute(t.id,b.tile),not b.open)
-	state.rebuild_paths(t)
+	state.movement.rebuild_paths(t)
 	state.notice("城门已"+("开启" if b.open else "关闭"),t.id)
 
 func toggle_gate_auto(t:Dictionary,b:Dictionary):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if not state.meadow or b==null or not b.get("gate",false):return
 	b.auto_gate=not b.get("auto_gate",false)
 	if b.auto_gate:
 		if not b.open:
 			b.open=true
 			state.field.set_solid(state.absolute(t.id,b.tile),false)
-			state.rebuild_paths(t)
+			state.movement.rebuild_paths(t)
 		b.passage_until=state.elapsed+2.4
 	else:b.passage_until=0.0
 	state.notice("城门自动开门" if b.auto_gate else "城门自动开门已关闭",t.id)
 
 func _landmark_site(t:Dictionary,id:String)->Vector2i:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var choices=[]
 	for xx in range(-7,9):
 		for yy in range(-5,5):
@@ -270,23 +270,23 @@ func _landmark_site(t:Dictionary,id:String)->Vector2i:
 	return choices[0][1] if not choices.is_empty() else Vector2i(999,999)
 
 func build_landmark(t:Dictionary,id:String,c:Vector2i)->String:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var definition=Content.get_landmark_def(id)
 	if definition==null:return "未知地标"
-	var err=state.can(t,id)
+	var err=state.economy.can(t,id)
 	if err!="":return err
 	err=check_site(t,id,c)
 	if err!="":return err
 	var target_age:=int(definition.age)
 	var age_key:=str(target_age)
-	var cost=state.landmark_price(id)
+	var cost=state.economy.landmark_price(id)
 	for i in cost.size():
 		t.res[i]-=cost[i]
 	var b=_make(t,id,c,false)
 	t.landmark_choice[age_key]=id
 	t.landmarks[id]={"id":id,"state":"constructing","remain":5.5,"building_id":b.id,"tile":c}
 	t.landmark_build=id
-	state.rebuild_paths(t)
+	state.movement.rebuild_paths(t)
 	if t.race==1:
 		# Elven landmarks grow through the same autonomous nature channel as
 		# their living buildings because this race has no worker units.
@@ -306,10 +306,10 @@ func build_landmark(t:Dictionary,id:String,c:Vector2i)->String:
 		if dist<least:
 			builder=u
 			least=dist
-	if builder!=null:_construct(t,builder,b)
+	if builder!=null:assign_builder(t,builder,b)
 	if state.meadow:
 		for side in state.teams:
-			if side.id!=t.id:state.troops.reroute(state,side,b)
+			if side.id!=t.id:state.movement.reroute(side,b)
 	state.emit("dust",b.p,0.42)
 	if t.id==state.viewer:state.audio("build")
 	return ""
@@ -324,7 +324,7 @@ func start_landmark(t:Dictionary,id:String,target=null)->String:
 	return build_landmark(t,id,c)
 
 func _advance_landmark(t:Dictionary,dt:float):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if t.landmark_build==null:return
 	var id:String=t.landmark_build
 	var progress=t.landmarks.get(id,null)
@@ -354,16 +354,16 @@ func _advance_landmark(t:Dictionary,dt:float):
 	t.landmarks[id]=progress
 	if t.id==state.viewer:state.notice(R.NAME.get(id,id)+"完成 · "+R.RACE_NAMES[t.race]+"进入时代 "+str(t.age),t.id)
 
-func _construct(t:Dictionary,u:Dictionary,b:Dictionary):
-	var state=source.get_ref()
+func assign_builder(t:Dictionary,u:Dictionary,b:Dictionary):
+	var state=_owner.get_ref()
 	u.site=b
 	b.builder=u.id
 	u.task="build"
 	u.work=0.0
-	state.go(t,u,b.p)
+	state.movement.go(t,u,b.p)
 
 func _special_buildings(t:Dictionary,dt:float):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	# A tree seedling has three stages. Progress remains visible to the
 	# renderer and a destroyed seedling is removed without refunding resources.
 	for item in t.tree_queue.duplicate():
@@ -403,10 +403,10 @@ func _special_buildings(t:Dictionary,dt:float):
 		if t.id==state.viewer:state.notice("地下召唤完成 · "+R.NAME.get(b.kind,b.kind),t.id)
 
 func work_site(t:Dictionary,u:Dictionary,dt:float):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if u.task=="mend":
 		var b=u.site
-		state._pose(u,"interact_hammer")
+		state.movement.pose(u,"interact_hammer")
 		u.work-=dt
 		if u.work<=0 and b.hp>0 and state.elapsed-b.last_hit>=3:
 			b.hp=mini(b.max,b.hp+12)
@@ -421,7 +421,7 @@ func work_site(t:Dictionary,u:Dictionary,dt:float):
 		if b.hp<=0 or b.build>=1:
 			u.task="idle"
 			return
-		state._pose(u,"interact_hammer")
+		state.movement.pose(u,"interact_hammer")
 		var before:int=int(b.build*10)
 		var step=dt/(2.7 if b.kind=="wall" else 5.5)
 		b.build=minf(b.build+step,1.0)
@@ -435,10 +435,10 @@ func work_site(t:Dictionary,u:Dictionary,dt:float):
 				# A gate remains a passage after its masonry completes.  A plain
 				# wall becomes solid at the end of construction.
 				state.field.set_solid(state.absolute(t.id,b.tile),not b.get("gate",false) or not b.get("open",false))
-				state.rebuild_paths(t)
+				state.movement.rebuild_paths(t)
 				for side in state.teams:
-					if side.id!=t.id:state.rebuild_paths(side)
-			t.count[b.kind]=state.count(t,b.kind)+1
+					if side.id!=t.id:state.movement.rebuild_paths(side)
+			t.count[b.kind]=state.economy.count(t,b.kind)+1
 			t.jobs_done+=1
 			u.task="idle"
 			if t.id==state.viewer:
@@ -448,7 +448,7 @@ func work_site(t:Dictionary,u:Dictionary,dt:float):
 		return
 
 func update_gates(t:Dictionary):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	for b in t.buildings:
 		if b.kind!="wall" or not b.get("gate",false) or not b.get("auto_gate",false):continue
 		if b.get("open",false) and b.get("passage_until",0.0)>0.0 and state.elapsed>=b.passage_until:
@@ -467,4 +467,63 @@ func update_gates(t:Dictionary):
 				b.open=false
 				b.passage_until=0.0
 				state.field.set_solid(state.absolute(t.id,b.tile),true)
-				state.rebuild_paths(t)
+				state.movement.rebuild_paths(t)
+
+func site(t:Dictionary,k:String,c:Vector2i,paths:bool)->String:
+	var g=_owner.get_ref()
+	var map=g.field
+	var size=R.area(k)
+	var at=g.spot(t.id,c,size)
+	var root=g.absolute(t.id,c)
+	if absf(at.x)>3920 or absf(at.y)>3920:return "无法在边界建造"
+	var allowed=at.distance_squared_to(t.base)<pow(690+76*t.level,2)
+	if not allowed:
+		for b in t.buildings:
+			if b.build<1 or b.kind not in ["beacon","outpost","guard","wall"]:continue
+			if at.distance_squared_to(b.p)<pow(448 if b.kind=="outpost" else 290,2):
+				allowed=true
+				break
+	for s in g.posts:
+		var d=at.distance_to(s.p)
+		if d<174:return "请为据点留出占领空间"
+		if d<=536 and s.team==t.id:allowed=true
+	if not allowed:return "超出领地 · 请先占领附近据点"
+	for x in size.x:
+		for y in size.y:
+			var v=root+Vector2i(x,y)
+			if not map.land(v) or map.bridges.has(v):return "请避开河道和桥梁"
+			if not map.open_tile(v):return "这里已有建筑或障碍"
+	if not paths:return ""
+	# Verify access to every face around the new footprint, without a map-wide flood.
+	var area=Rect2i(root,size)
+	var rim=area.grow(1)
+	var perimeter=[]
+	for x in range(rim.position.x,rim.end.x):
+		for y in range(rim.position.y,rim.end.y):
+			var p=Vector2i(x,y)
+			if not area.has_point(p) and map.open_tile(p):perimeter.append(p)
+	if perimeter.is_empty():return "需为居民留出通路"
+	var open=[perimeter[0]]
+	var visited={perimeter[0]:true}
+	var bounds=area.grow(7)
+	while not open.is_empty():
+		var one=open.pop_front()
+		perimeter.erase(one)
+		if perimeter.is_empty():break
+		for dir in Valley.DIRS:
+			var p=one+dir
+			if not area.has_point(p) and bounds.has_point(p) and not visited.has(p) and map.open_tile(p):
+				visited[p]=true
+				open.append(p)
+	if not perimeter.is_empty():return "需为居民留出通路"
+	for obj in t.buildings+t.sources.slice(0,2):
+		if obj.p.distance_to(at)>300:continue
+		var foot=R.area(obj.kind)
+		var pos=g.absolute(t.id,obj.tile)
+		var access=false
+		for x in range(-1,foot.x+1):
+			for y in range(-1,foot.y+1):
+				var q=pos+Vector2i(x,y)
+				if not area.has_point(q) and map.open_tile(q):access=true
+		if not access:return "请保留相邻建筑的出入口"
+	return ""

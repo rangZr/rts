@@ -29,7 +29,7 @@ func stationed(t:Dictionary)->int:
 		if u.kind in R.TROOPS and not u.away and u.hp>0:n+=1
 	return n
 
-func _resource_nodes(t:Dictionary,k:String)->Array:
+func resource_nodes(t:Dictionary,k:String)->Array:
 	var nodes=[]
 	for obj in t.objects:
 		if obj.get("kind","")==k:nodes.append(obj)
@@ -44,7 +44,7 @@ func _finished_buildings(t:Dictionary,k:String)->Array:
 func _nearest_dropoff(t:Dictionary,k:String,p:Vector2):
 	var options=_finished_buildings(t,k)
 	if options.is_empty() and k!="hall":options=_finished_buildings(t,"hall")
-	return _closest(t,options,p) if not options.is_empty() else null
+	return closest(t,options,p) if not options.is_empty() else null
 
 func _nearby_mill_count(t:Dictionary,farm:Dictionary)->int:
 	var n=0
@@ -60,7 +60,7 @@ func farm_food_per_minute(t:Dictionary,farm:Dictionary)->int:
 	return active*(12+_nearby_mill_count(t,farm)*6)
 
 func price(t:Dictionary,k:String)->Array:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var definition=Content.get_unit_def(str(k))
 	if definition!=null:
 		var unit_cost:Array=definition.cost.duplicate()
@@ -99,7 +99,7 @@ func army_supply(t:Dictionary)->int:
 	return total
 
 func unit_supply(k:String)->int:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var definition=Content.get_unit_def(str(k))
 	if definition!=null:return int(definition.supply)
 	return int({"sword":1,"bow":1,"spear":1,"monk":1,"mage":2,"raider":1}.get(state.mechanic_key(k),1))
@@ -129,7 +129,7 @@ func credit_taxed_gold(t:Dictionary,amount:int)->int:
 	return credit
 
 func can(t:Dictionary,k:String)->String:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var requested:=str(k)
 	var definition=Content.get_unit_def(requested)
 	k=state.mechanic_key(requested)
@@ -214,7 +214,7 @@ func _injured(t:Dictionary):
 			lowest=value
 	return found
 
-func _closest(t:Dictionary,list:Array,point:Vector2=Vector2.INF):
+func closest(t:Dictionary,list:Array,point:Vector2=Vector2.INF):
 	if point==Vector2.INF:point=t.lord.p
 	var found=null
 	var d=INF
@@ -247,12 +247,12 @@ func _pick_work(t:Dictionary,u:Dictionary)->int:
 			selected=i
 	return selected
 
-func _find_job(t:Dictionary,u:Dictionary):
-	var state=source.get_ref()
+func find_job(t:Dictionary,u:Dictionary):
+	var state=_owner.get_ref()
 	if t.race!=3:
 		for b in t.buildings:
 			if b.build<1.0 and b.builder==0:
-				state._construct(t,u,b)
+				state.construction.assign_builder(t,u,b)
 				return
 		# Route a real resident with a hammer to the most urgent eligible repair.
 		var injured=null
@@ -264,22 +264,22 @@ func _find_job(t:Dictionary,u:Dictionary):
 			u.site=injured
 			u.task="mend"
 			u.work=0
-			state.go(t,u,injured.p)
+			state.movement.go(t,u,injured.p)
 			return
 	u.labor=_pick_work(t,u)
 	var k:String=R.WORK[u.labor]
 	u.dropoff=null
 	if k=="wood":
-		var trees=_resource_nodes(t,"tree")
-		u.site=_closest(t,trees,u.p) if not trees.is_empty() else null
+		var trees=resource_nodes(t,"tree")
+		u.site=closest(t,trees,u.p) if not trees.is_empty() else null
 		u.dropoff=_nearest_dropoff(t,"wood",u.site.p if u.site!=null else t.base)
 	elif k=="mine":
-		var ore_nodes=_resource_nodes(t,"ore")
-		u.site=_closest(t,ore_nodes,u.p) if not ore_nodes.is_empty() else null
+		var ore_nodes=resource_nodes(t,"ore")
+		u.site=closest(t,ore_nodes,u.p) if not ore_nodes.is_empty() else null
 		u.dropoff=_nearest_dropoff(t,"mine",u.site.p if u.site!=null else t.base)
 	elif k=="farm":
 		var farms=_finished_buildings(t,"farm")
-		u.site=_closest(t,farms,u.p) if not farms.is_empty() else null
+		u.site=closest(t,farms,u.p) if not farms.is_empty() else null
 		u.dropoff=_nearest_dropoff(t,"mill",u.site.p if u.site!=null else t.base)
 	else:
 		u.site=first(t,"market")
@@ -288,29 +288,29 @@ func _find_job(t:Dictionary,u:Dictionary):
 	if u.site==null:u.site=t.sources[u.labor] if u.labor<t.sources.size() else first(t,"hall")
 	if u.site.has("hp") and u.site.get("hp",0)<=0:
 		# Forage at the village edge while the assigned source is in ruins.
-		u.site={"p":state.spot(t.id,state.near_tile(t,R.adapt(t.id,Vector2i(-1,4)))),"kind":"forage"}
+		u.site={"p":state.spot(t.id,state.movement.near_tile(t,R.adapt(t.id,Vector2i(-1,4)))),"kind":"forage"}
 	u.task="travel"
-	state.go(t,u,u.site.p)
+	state.movement.go(t,u,u.site.p)
 	u.work=state.rng.randf_range(1.8,3.0)
 
 func _worker(t:Dictionary,u:Dictionary,dt:float):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if u.locked:return
 	if not t.threats.is_empty():
-		var threat=_closest(t,t.threats,u.p)
+		var threat=closest(t,t.threats,u.p)
 		if threat and u.p.distance_to(threat.p)<124 and u.task not in ["escape","safe"]:
 			if u.task in ["build","mend"]:u.site.builder=0
 			u.task="escape"
-			state.go(t,u,first(t,"hall").p)
+			state.movement.go(t,u,first(t,"hall").p)
 	if u.task=="safe":
 		if not t.threats.is_empty() and u.hold>0:return
 		u.task="return" if u.cargo>=0 else "idle"
 		u.safe=false
-	if u.task=="idle":_find_job(t,u)
+	if u.task=="idle":find_job(t,u)
 	if u.repath:
 		u.repath=false
 		if u.target!=null:
-			state.go(t,u,u.target)
+			state.movement.go(t,u,u.target)
 		if u.path.is_empty() and u.target!=null and u.p.distance_to(u.target)>=64.0:
 			if u.task in ["build","mend"] and u.site!=null:
 				u.site.builder=0
@@ -322,14 +322,14 @@ func _worker(t:Dictionary,u:Dictionary,dt:float):
 	# prevent large buildings from endlessly repathing at exactly 96 px.
 	var construction_range:=180.0
 	if u.site!=null and u.site.get("kind","") in ["wood","mine","mill"]:construction_range=240.0
-	var arrived:bool=(u.task in ["build","mend"] and u.site!=null and u.p.distance_to(u.site.p)<=construction_range) or state._walk(u,dt,110.0+5*t.tech.wealth)
+	var arrived:bool=(u.task in ["build","mend"] and u.site!=null and u.p.distance_to(u.site.p)<=construction_range) or state.movement.walk(u,dt,110.0+5*t.tech.wealth)
 	var tool=["axe","pickaxe","knife",""][u.labor]
 	if not arrived:
 		var anim="run"
 		if u.task in ["build","mend"]:anim+="_hammer"
 		elif u.task=="return" and u.cargo>=0:anim+="_"+["gold","wood","gold","meat"][u.cargo]
 		elif u.task=="travel" and tool!="":anim+="_"+tool
-		state._pose(u,anim)
+		state.movement.pose(u,anim)
 		return
 	if u.task=="escape":
 		u.hold=4
@@ -341,14 +341,14 @@ func _worker(t:Dictionary,u:Dictionary,dt:float):
 		return
 	if u.task=="travel" or u.task=="labor":
 		u.task="labor"
-		state._pose(u,"interact_"+tool if tool!="" else "idle")
+		state.movement.pose(u,"interact_"+tool if tool!="" else "idle")
 		u.work-=dt
 		if u.work<=0:
 			u.cargo=[1,2,3,0][u.labor]
 			u.task="return"
 			var market=first(t,"market") if u.cargo==0 and not state.meadow else null
 			var destination=market if market!=null else (u.dropoff if u.dropoff!=null and u.dropoff.get("hp",0)>0 else first(t,"hall"))
-			state.go(t,u,destination.p if destination!=null else first(t,"hall").p)
+			state.movement.go(t,u,destination.p if destination!=null else first(t,"hall").p)
 			if tool=="knife" and u.site.has("field"):u.site.field=0.0
 		return
 	if u.task=="return":
@@ -365,10 +365,10 @@ func _worker(t:Dictionary,u:Dictionary,dt:float):
 		u.cargo=-1
 		u.dropoff=null
 		u.task="idle"
-		state._pose(u,"idle")
+		state.movement.pose(u,"idle")
 
 func _auto_workers(t:Dictionary,dt:float):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if t.race not in [0,2,3]:return
 	if not t.get("worker_auto",true):
 		t.worker_pause="自动招募已关闭"
@@ -393,7 +393,7 @@ func _auto_workers(t:Dictionary,dt:float):
 	t.res[3]-=2
 	var v=state.unit(t,"worker",hall.p+Vector2(state.rng.randf_range(-28,28),state.rng.randf_range(25,48)))
 	v.labor=_pick_work(t,v)
-	_find_job(t,v)
+	find_job(t,v)
 	t.worker_ring=0.0
 	t.worker_ring_flash=0.65
 	t.worker_timer=8.0

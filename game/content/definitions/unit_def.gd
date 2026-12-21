@@ -3,9 +3,15 @@ class_name UnitDef
 extends RefCounted
 
 var _row: Dictionary
+var _stats: Array
 
 func _init(row: Dictionary):
 	_row = row
+	_stats=[hp,attack,attack_range,attack_interval,speed]
+	_stats.make_read_only()
+
+func combat_stats() -> Array:
+	return _stats
 
 var id: String:
 	get: return _row.id

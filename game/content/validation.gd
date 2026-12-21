@@ -15,7 +15,7 @@ static func validate(groups: Dictionary) -> Array[String]:
 			index[entry.id] = entry
 			ids[entry.id] = true
 			for prop in entry.get_script().get_script_property_list():
-				if prop.name in ["_row","RefCounted"] or prop.usage & PROPERTY_USAGE_CATEGORY: continue
+				if str(prop.name).begins_with("_") or prop.name=="RefCounted" or prop.usage & PROPERTY_USAGE_CATEGORY: continue
 				if not entry._row.has(prop.name): errors.append(entry.id+" missing "+prop.name)
 	if not errors.is_empty(): return errors
 	var playable := {}

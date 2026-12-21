@@ -6,7 +6,7 @@ func roster_for_building(t:Dictionary,building_kind:String)->Array:
 	return Content.roster(t.race,building_kind)
 
 func _train(t:Dictionary,dt:float):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	# Drain paid production orders into the correct building type. Camp and
 	# school slots are independent, while the shared queue preserves click
 	# order. Civilian workers stay civilians during the whole process.
@@ -46,15 +46,15 @@ func _train(t:Dictionary,dt:float):
 		var u=state.unit(t,str(tr.content_id),building.p)
 		u.task="patrol"
 		t.trains.erase(tr)
-		state._assign_formation(t)
-		if muster!=null:state.troops.send(state,t,[u],"march",muster)
+		state.movement.assign_formation(t)
+		if muster!=null:state.movement.send(t,[u],"march",muster)
 		state.emit("ring",u.p,0.6,"",t.id)
 		if t.id==state.viewer:
 			state.notice(state.unit_label(t,tr.role)+" 已编入守军",state.viewer)
 			state.audio("finish")
 
 func cancel_training(t:Dictionary,index:int)->String:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	# The visible queue is ordered with active camp jobs first, followed by
 	# paid orders waiting for an available camp. Cancelling either entry removes
 	# the reservation and refunds its quoted production cost in full.
@@ -70,7 +70,7 @@ func cancel_training(t:Dictionary,index:int)->String:
 		var queued:Dictionary=t.train_queue[queued_index]
 		role=str(queued.role)
 		t.train_queue.remove_at(queued_index)
-	var refund:Array=state.price(t,role)
+	var refund:Array=state.economy.price(t,role)
 	for j in refund.size():t.res[j]+=refund[j]
 	if t.id==state.viewer:
 		state.notice("已取消训练 · "+state.unit_label(t,role),t.id)
@@ -78,12 +78,12 @@ func cancel_training(t:Dictionary,index:int)->String:
 	return ""
 
 func enqueue_research(t:Dictionary,k:String)->String:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var requested:=str(k)
 	if requested in R.SKILLS and t.race==0:return "人类使用 V2 科技线"
 	if requested in ["human_engineering","human_military_discipline","human_royalty"] and t.race!=0:return "只有人类可以研究 V2 科技"
 	if requested=="final_verdict":
-		var final_reason=state.can(t,"final_verdict")
+		var final_reason=state.economy.can(t,"final_verdict")
 		if final_reason!="":return final_reason
 	elif requested not in R.SKILLS and requested not in ["human_engineering","human_military_discipline","human_royalty"]:return "未知研究"
 	var key:=requested
@@ -109,7 +109,7 @@ func enqueue_research(t:Dictionary,k:String)->String:
 		var times:Array=definition.research_time
 		duration=float(times[mini(next_level-1,times.size()-1)])
 	else:
-		bill=state.price(t,key)
+		bill=state.economy.price(t,key)
 		duration=25.0+15.0*(next_level-1)
 	for j in bill.size():
 		if t.res[j]<bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],bill[j]-t.res[j]]
@@ -118,12 +118,12 @@ func enqueue_research(t:Dictionary,k:String)->String:
 	if t.research==null:t.research=entry
 	else:t.research_queue.append(entry)
 	if t.id==state.viewer:state.notice(str(definition.name if definition!=null else R.NAME.get(key,key))+"已入队 · %.0f 秒"%duration,t.id)
-	var hall=state.first(t,"hall")
+	var hall=state.economy.first(t,"hall")
 	if hall!=null:state.emit("ring",hall.p,0.8,"",t.id)
 	return ""
 
 func _advance_research(t:Dictionary,dt:float):
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	if t.research==null and not t.research_queue.is_empty():t.research=t.research_queue.pop_front()
 	if t.research==null:return
 	t.research.remain-=dt
@@ -136,12 +136,12 @@ func _advance_research(t:Dictionary,dt:float):
 			b.max=roundi(float(b.max)*1.15)
 			b.hp=min(b.max,roundi(float(b.hp)*1.15))
 	if t.id==state.viewer:state.notice(R.NAME.get(line,line)+" · 等级 %d 完成"%level,t.id)
-	state.emit("ring",state.first(t,"hall").p,0.8,"",t.id)
+	state.emit("ring",state.economy.first(t,"hall").p,0.8,"",t.id)
 	t.research=null
 	if not t.research_queue.is_empty():t.research=t.research_queue.pop_front()
 
 func check_training(t:Dictionary,id:String)->StringName:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var unit=Content.get_unit_def(id)
 	var key=state.mechanic_key(id)
 	var era:int=t.age if t.race==0 else t.level
@@ -149,14 +149,14 @@ func check_training(t:Dictionary,id:String)->StringName:
 	if unit!=null:
 		if unit.race!=t.race:return &"wrong_race"
 		if era<unit.age:return &"age_required"
-		if state.count(t,unit.required_building)<=0:return &"building_required"
+		if state.economy.count(t,unit.required_building)<=0:return &"building_required"
 		for extra in unit.extra_buildings:
-			if state.count(t,extra)<=0:return &"building_required"
+			if state.economy.count(t,extra)<=0:return &"building_required"
 	if era<R.TROOP_LEVEL.get(key,1):return &"age_required"
-	if state.count(t,training_site(id))<=0:return &"building_required"
-	if not state.has_room_for(t,id):return &"insufficient_supply"
+	if state.economy.count(t,training_site(id))<=0:return &"building_required"
+	if not state.economy.has_room_for(t,id):return &"insufficient_supply"
 	if t.trains.size()+t.train_queue.size()>=8:return &"queue_full"
-	var bill=state.price(t,id)
+	var bill=state.economy.price(t,id)
 	for j in bill.size():
 		if t.res[j]<bill[j]:return &"insufficient_resources"
 	return &"ok"
@@ -167,7 +167,7 @@ func training_site(id:String)->String:
 	return "school" if id in ["monk","mage"] else "camp"
 
 func training_message(t:Dictionary,id:String,code:StringName)->String:
-	var state=source.get_ref()
+	var state=_owner.get_ref()
 	var unit=Content.get_unit_def(id)
 	var key=state.mechanic_key(id)
 	match code:
@@ -178,14 +178,14 @@ func training_message(t:Dictionary,id:String,code:StringName)->String:
 		&"insufficient_supply":return "供给不足，请先建造民居或提高大厅等级"
 		&"queue_full":return "训练队列已满"
 		&"insufficient_resources":
-			var bill=state.price(t,id)
+			var bill=state.economy.price(t,id)
 			for j in bill.size():
 				if t.res[j]<bill[j]:return "%s还缺 %d"%[R.RESOURCE[j],bill[j]-t.res[j]]
 	return ""
 
 func enqueue(team:Dictionary,id:String,quote:String):
-	var state=source.get_ref()
-	state.spend(team,quote)
+	var state=_owner.get_ref()
+	state.economy.spend(team,quote)
 	team.train_queue.append({"role":quote,"content_id":id,"summon":team.race in [1,3]})
 	_train(team,0.0)
 	if team.id==state.viewer:

@@ -17,6 +17,7 @@ def violations(path, source):
     if layer in ("domain", "application", "content") or path in CORE:
         checks.append((TREE, "engine access in core"))
     if layer == "domain":
+        checks.append((r"\b(?:g|state)\._\w+\(", "private simulation callback"))
         checks.extend([(r"game/(?:presentation|infrastructure|app|application)/", "domain dependency"),
                        (VIEW, "drawing in domain")])
     if layer == "content":

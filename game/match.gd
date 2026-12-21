@@ -13,10 +13,16 @@ var session=Session.new(self)
 var economy=preload("res://game/domain/systems/economy_system.gd").new(self)
 var production=preload("res://game/domain/systems/production_system.gd").new(self)
 var construction=preload("res://game/domain/systems/construction_system.gd").new(self)
+var combat=preload("res://game/domain/systems/combat_system.gd").new(self)
+var movement=preload("res://game/domain/systems/movement_system.gd").new(self)
+var ability=preload("res://game/domain/systems/ability_system.gd").new(self)
+var objective=preload("res://game/domain/systems/objective_system.gd").new(self)
+var wave=preload("res://game/domain/systems/wave_system.gd").new(self)
+var ai=preload("res://game/domain/systems/ai_system.gd").new(self)
 var mode:=0
 var meadow:=true
 var field
-var troops=Tactics.new()
+var troops=Tactics.new(self)
 var lookup={}
 var posts=[]
 var bases=[]
@@ -93,7 +99,7 @@ func _init(variant:=0, fixed_seed:=0,map_no:=0,race_no:=0):
 			if u.kind=="worker":_find_job(t,u)
 
 	if meadow:
-		if mode==2:troops.finale(self)
+		if mode==2:wave.finale()
 		field.reveal(teams[viewer],false,0)
 
 func spot(i:int,c:Vector2i,shape:=Vector2i.ONE)->Vector2:
@@ -223,7 +229,7 @@ func _object(t:Dictionary,c:Vector2i,k:String,style:int)->Dictionary:
 	t.objects.append(obj)
 	return obj
 
-func _new_id()->int:
+func new_id()->int:
 	serial+=1
 	return serial
 
@@ -260,49 +266,13 @@ func runtime_mechanic_key(content_id:String, fallback:String="")->String:
 	return mechanic_key(content_id)
 
 func _add_wanderer(t:Dictionary,p:Vector2):
-	t.wanderers.append({"p":p,"kind":"wanderer","team":t.id,"id":_new_id()})
+	t.wanderers.append({"p":p,"kind":"wanderer","team":t.id,"id":new_id()})
 
 func _spawn_guardians():
-	# Neutral camps use real combat entities. They stay bound to the point,
-	# patrol inside its radius and become normal targets for player attacks.
-	for s in posts:
-		var total:int=s.get("guards_left",0)
-		if total<=0:continue
-		var hp_each:int=64+int(s.get("guard_level",1))*14
-		s.guard_hp=total*hp_each
-		for i in total:
-			var angle=TAU*float(i)/maxi(1,total)
-			var p=s.p+Vector2.from_angle(angle)*(42.0+12.0*(i%2))
-			var m={"kind":"guardian","guardian":true,"guardian_type":i%3,"post_id":s.id,
-				"id":_new_id(),"p":p,"spawn":p,"home":s.p,"max":hp_each,"hp":hp_each,
-				"team":-1,"target":-1,"warn":0.0,"duration":0.0,"hit":0.0,
-				"flash":0.0,"age":0.0,"strike":0.0,"victim":null}
-			monsters.append(m)
-			lookup[m.id]=m
+	return objective._spawn_guardians()
 
 func guardian_struck(m:Dictionary,dmg:int,team:int):
-	if m==null or m.hp<=0:return
-	m.hp-=dmg
-	m.flash=0.12
-	emit("hit",m.p-Vector2(0,24),0.27,"",team)
-	if m.hp>0:return
-	var post=lookup.get(m.post_id)
-	make_corpse(m,team)
-	monsters.erase(m)
-	lookup.erase(m.id)
-	if post!=null:
-		post.guards_left=maxi(0,int(post.get("guards_left",0))-1)
-		post.guard_hp=maxi(0,int(post.get("guard_hp",0))-m.max)
-		if post.guards_left==0 and post.team<0:
-			post.cleanup=5.0
-			post.contender=-1
-			post.progress=0.0
-			notice("守护者已击败 · 清理营地 5 秒",viewer)
-	if team>=0:
-		teams[team].res[0]+=2
-		hero_xp(teams[team],4)
-		if teams[team].race==3:teams[team].soul+=1
-	emit("splash",m.p,0.65)
+	return objective.guardian_struck(m,dmg,team)
 
 func _make(t:Dictionary,k:String,c:Vector2i,ready:=false)->Dictionary:
 	return construction._make(t,k,c,ready)
@@ -331,7 +301,7 @@ func unit(t:Dictionary,k:String,p:Vector2)->Dictionary:
 		# Unknown compatibility keys retain the old base values. All playable
 		# combat units resolve through ContentRegistry before reaching here.
 		hp=R.SOLDIER.get(runtime_key,R.SOLDIER["sword"])[0]
-	var u={"kind":runtime_key,"content_id":content_id,"team":t.id,"id":_new_id(),"p":p,"hp":hp,"max":hp,
+	var u={"kind":runtime_key,"content_id":content_id,"team":t.id,"id":new_id(),"p":p,"hp":hp,"max":hp,
 		"path":PackedVector2Array(),"target":p,"dest":p,"walk":false,"face":1,"anim":"idle","anim_time":rng.randf(),
 		"task":"idle","site":null,"labor":0,"work":0.0,"hold":0.0,"next":0.0,"personal":Vector2.ZERO,
 		"dropoff":null,
@@ -343,7 +313,7 @@ func unit(t:Dictionary,k:String,p:Vector2)->Dictionary:
 		"attack_tags":attack_tags,"defense_tags":defense_tags,
 		"signature":str(definition.signature) if definition!=null else "",
 		"supply":unit_supply_for(t,content_id) if definition!=null else 1}
-	troops.init_unit(u)
+	combat.init_unit(u)
 	lookup[u.id]=u
 	t.people.append(u)
 	if k=="worker":t.villagers+=1
@@ -351,76 +321,22 @@ func unit(t:Dictionary,k:String,p:Vector2)->Dictionary:
 	return u
 
 func revive_time(t:Dictionary)->float:
-	return 20.0+8.0*maxi(0,t.hero_level-1)
+	return combat.revive_time(t)
 
 func make_corpse(v:Dictionary,owner_team:int=-1):
-	# Corpses are passive timed records. They cannot be selected, moved or
-	# destroyed by another player, and their value expires naturally.
-	var victim_team=int(v.get("team",-1))
-	var owner=owner_team if owner_team>=0 and owner_team<teams.size() else victim_team
-	if owner<0 or owner>=teams.size():owner=viewer
-	if owner<0 or owner>=teams.size():return
-	var death={}
-	if v.has("race"):
-		var kind=str(v.get("kind","warrior"))
-		death={"race":int(v.get("race",-1)),"team":victim_team,
-			"source":("pawn" if kind=="worker" else R.PERSON.get(kind,"warrior")),
-			"face":int(v.get("face",1))}
-	teams[owner].corpses.append({"id":_new_id(),"p":v.p,"kind":v.get("kind","unit"),"age":0.0,"life":24.0,"death":death})
+	return combat.make_corpse(v,owner_team)
 
 func _age_corpses(t:Dictionary,dt:float):
-	for corpse in t.corpses.duplicate():
-		corpse.age+=dt
-		if corpse.age>=corpse.life:t.corpses.erase(corpse)
+	return combat._age_corpses(t,dt)
 
 func hero_xp(t:Dictionary,amount:int):
-	if amount<=0:return
-	t.hero_xp+=amount
-	while t.hero_level<5 and t.hero_xp>=t.hero_level*100:
-		t.hero_xp-=t.hero_level*100
-		t.hero_level+=1
-		t.lord.max=roundi(t.lord.max*1.08)
-		t.lord.hp=t.lord.max
-		if t.id==viewer:notice("领主升至 %d 级"%t.hero_level,t.id)
+	return ability.hero_xp(t,amount)
 
 func grant_relic_item(t:Dictionary):
-	if t.items.size()>=3:return
-	var order=["iron_seal","royal_banner","tide_lens"]
-	for item_id in order:
-		if item_id in t.items:continue
-		t.items.append(item_id)
-		if item_id=="iron_seal":
-			for b in t.buildings:
-				b.max=roundi(float(b.max)*1.10)
-				b.hp=b.max
-		if t.id==viewer:notice("获得装备 · "+str(Content.get_item_def(item_id).name),t.id)
-		return
+	return objective.grant_relic_item(t)
 
 func hero_cast(t:Dictionary,slot:int)->String:
-	if slot<1 or slot>3:return "无效领主技能"
-	if t.lord.away:return "领主正在休养"
-	var key="hero"+str(slot)
-	var costs=[0,20,30,50]
-	var cooldowns=[0.0,18.0,24.0,45.0]
-	if t.hero_cool.get(key,0.0)>0.0:return "技能冷却还剩 %.1f 秒"%t.hero_cool[key]
-	if slot==3 and t.hero_level<5:return "终极技能需要领主 5 级"
-	if t.mana<costs[slot]:return "法力不足"
-	t.mana-=costs[slot]
-	t.hero_cool[key]=cooldowns[slot]
-	match slot:
-		1:
-			t.hero_boost=8.0
-			notice("鼓舞 · 部队伤害提升",t.id)
-		2:
-			t.hero_shield=5.0
-			notice("圣盾 · 领主附近部队获得保护",t.id)
-		3:
-			t.hero_boost=15.0
-			for u in t.people:
-				if u.kind in R.TROOPS and troops.can_select(u):u.cool=0.0
-			notice("王者命令 · 部队立即整备",t.id)
-	emit("ring",t.lord.p,1.0,"",t.id)
-	return ""
+	return ability.hero_cast(t,slot)
 
 func civilian_cap(t:Dictionary)->int:
 	return economy.civilian_cap(t)
@@ -444,41 +360,10 @@ func stationed(t:Dictionary)->int:
 	return economy.stationed(t)
 
 func rebuild_paths(t:Dictionary):
-	var g:AStarGrid2D=t.route
-	if not meadow:
-		for x in range(-10,10):
-			for y in range(-6,6):
-				var c=Vector2i(x,y)
-				g.set_point_solid(c,not R.ground(c) or t.occupied.has(c))
-	for u in t.people:
-		if u.away:continue
-		var from=cell(t.id,u.p)
-		if not walkable(t,from):
-			u.p=spot(t.id,near_tile(t,from))
-		if u.path.size()>0:
-			go(t,u,u.target)
-	if not walkable(t,cell(t.id,t.flag)):
-		t.flag=spot(t.id,near_tile(t,cell(t.id,t.flag)))
-	for f in t.wanderers:
-		if not walkable(t,cell(t.id,f.p)):
-			f.p=spot(t.id,near_tile(t,cell(t.id,f.p)))
-			if t.recruit!=null and t.recruit.id==f.id:go(t,t.lord,f.p)
-	for b in t.buildings:
-		if b.kind=="wall" and b.get("gate",false):
-			field.set_solid(absolute(t.id,b.tile),not b.get("open",false))
+	return movement.rebuild_paths(t)
 
 func walkable(t:Dictionary,c:Vector2i)->bool:
-	if not meadow:return R.ground(c) and not t.occupied.has(c)
-	var q=absolute(t.id,c)
-	if not field.open_tile(q):return false
-	var occupied=occupied_all.get(q)
-	if occupied==null:return true
-	if occupied.kind=="wall":
-		# Unfinished walls are scaffolds and remain passable. A completed
-		# wall blocks everyone, while its own open gate remains usable.
-		if occupied.build<1.0:return true
-		return occupied.get("gate",false) and occupied.team==t.id
-	return true
+	return movement.walkable(t,c)
 
 func _wall_tiles(a:Vector2i,b:Vector2i)->Array:
 	return construction._wall_tiles(a,b)
@@ -493,21 +378,7 @@ func check_wall(t:Dictionary,tiles:Array)->String:
 	return construction.check_wall(t,tiles)
 
 func near_tile(t:Dictionary,c:Vector2i,origin:=Vector2.INF)->Vector2i:
-	if walkable(t,c):return c
-	var best=Vector2i.ZERO
-	var low=INF
-	for r in range(1,18):
-		for x in range(-r,r+1):
-			for y in range(-r,r+1):
-				if abs(x)!=r and abs(y)!=r:continue
-				var q=c+Vector2i(x,y)
-				if not walkable(t,q):continue
-				var score=spot(t.id,q).distance_squared_to(origin) if origin!=Vector2.INF else float(x*x+y*y)
-				if score<low:
-					best=q
-					low=score
-		if low<INF:return best
-	return best
+	return movement.near_tile(t,c,origin)
 
 func _accessible(t:Dictionary,c:Vector2i,sz:Vector2i)->bool:
 	return construction._accessible(t,c,sz)
@@ -516,7 +387,7 @@ func check_site(t:Dictionary,k:String,c:Vector2i,paths:=true)->String:
 	return construction.check_site(t,k,c,paths)
 
 func _resource_nodes(t:Dictionary,k:String)->Array:
-	return economy._resource_nodes(t,k)
+	return economy.resource_nodes(t,k)
 
 func _finished_buildings(t:Dictionary,k:String)->Array:
 	return economy._finished_buildings(t,k)
@@ -531,106 +402,16 @@ func farm_food_per_minute(t:Dictionary,farm:Dictionary)->int:
 	return economy.farm_food_per_minute(t,farm)
 
 func _get_path(t:Dictionary,from:Vector2i,to:Vector2i)->PackedVector2Array:
-	var sealed=[]
-	if meadow:
-		for side in teams:
-			for gate in side.buildings:
-				if gate.kind=="wall" and gate.get("gate",false) and gate.get("open",false) and gate.team!=t.id:
-					field.set_solid(absolute(side.id,gate.tile),true)
-					sealed.append(gate)
-	var path:PackedVector2Array=t.route.get_point_path(absolute(t.id,from),absolute(t.id,to)) if meadow else t.route.get_point_path(from,to)
-	for gate in sealed:field.set_solid(absolute(gate.team,gate.tile),false)
-	return path
+	return movement._get_path(t,from,to)
 
 func go(t:Dictionary,u:Dictionary,dest:Vector2):
-	u.target=dest
-	var cur=cell(t.id,u.p)
-	var requested_end=cell(t.id,dest)
-	var end=requested_end
-	if not walkable(t,cur):cur=near_tile(t,cur)
-	if meadow:
-		# A direct order can cross a closed gate even when the navigation graph
-		# finds a longer route around the wall. Detect that segment explicitly so
-		# automatic gates respond to the player's intended path immediately.
-		for gate in t.buildings:
-			if u.kind=="worker" and u.task in ["travel","labor","return"]:continue
-			if gate.kind!="wall" or not gate.get("gate",false) or gate.get("open",false) or not gate.get("auto_gate",false) or gate.build<1.0:continue
-			var closest=Geometry2D.get_closest_point_to_segment(gate.p,u.p,dest)
-			if closest.distance_to(gate.p)<72.0 and u.p.distance_to(dest)>96.0:
-				gate.open=true
-				gate.passage_until=elapsed+2.4
-				field.set_solid(absolute(t.id,gate.tile),false)
-				rebuild_paths(t)
-	# Try the requested destination first. A closed gate makes this path fail,
-	# which is the signal used below to open automatic gates before choosing a
-	# nearby fallback tile for occupied buildings.
-	var path:PackedVector2Array=[]
-	var probe_gate=walkable(t,requested_end)
-	if probe_gate:path=_get_path(t,cur,requested_end)
-	if path.is_empty() and meadow and probe_gate:
-		# A closed automatic gate can be the only missing edge in an otherwise
-		# valid route. Open candidate gates, rebuild the grid, and try the real
-		# destination again. This makes worker and military pathing reopen a gate
-		# after it has already completed one passage.
-		for gate in t.buildings:
-			if u.kind=="worker" and u.task in ["travel","labor","return"]:continue
-			if gate.kind!="wall" or not gate.get("gate",false) or gate.get("open",false) or not gate.get("auto_gate",false):continue
-			gate.open=true
-			gate.passage_until=elapsed+2.4
-			field.set_solid(absolute(t.id,gate.tile),false)
-			path=_get_path(t,cur,requested_end)
-			if path.is_empty():
-				end=near_tile(t,requested_end,u.p)
-				path=_get_path(t,cur,end)
-			if not path.is_empty():break
-	if path.is_empty():
-		if not walkable(t,end):
-			end=near_tile(t,end,u.p)
-			dest=spot(t.id,end)
-		path=_get_path(t,cur,end)
-	if path.size()>1:path.remove_at(0)
-	if path.is_empty():
-		u.path.clear()
-		u.repath=true
-		return
-	else:path[path.size()-1]=dest
-	u.path=path
-	u.repath=false
+	return movement.go(t,u,dest)
 
 func _walk(u:Dictionary,dt:float,speed:float)->bool:
-	u.walk=false
-	if u.path.is_empty():
-		# Buildings occupy their destination tile, so workers stop at the
-		# nearest walkable tile and may remain roughly one tile away.
-		if u.target==null or u.p.distance_to(u.target)<96.0:return true
-		u.stuck+=dt
-		if u.stuck>=0.85:
-			u.stuck=0.0
-			u.repath=true
-		return false
-	var before=u.p
-	var gap:Vector2=u.path[0]-u.p
-	if absf(gap.x)>1:u.face=signf(gap.x)
-	if u.kind=="lord":
-		u.riding=(0 if gap.x>0 else 5) if absf(gap.x)>absf(gap.y)*0.7 else (10 if gap.y>0 else 14)
-	u.p=u.p.move_toward(u.path[0],dt*speed)
-	if u.p.distance_to(u.path[0])<1:u.path.remove_at(0)
-	if u.p.distance_to(before)<0.18:
-		u.stuck+=dt
-	else:
-		u.stuck=maxf(0.0,u.stuck-dt*2.0)
-	if u.stuck>0.85:
-		u.path.clear()
-		u.stuck=0.0
-		u.repath=true
-		return false
-	u.walk=true
-	return u.path.is_empty()
+	return movement.walk(u,dt,speed)
 
 func _pose(u:Dictionary,anim:String):
-	if u.anim!=anim:
-		u.anim=anim
-		u.anim_time=0.0
+	return movement.pose(u,anim)
 
 func emit(k:String,p:Vector2,life:=0.65,txt:="",team:=-1,end:=Vector2.ZERO):
 	effects.append({"kind":k,"p":p,"age":0.0,"life":life,"text":txt,"team":team,"end":end})
@@ -643,14 +424,7 @@ func audio(k:String):
 	if not sounds.has(k):sounds.append(k)
 
 func _assign_formation(t:Dictionary):
-	var n=0
-	for u in t.people:
-		if u.kind not in R.TROOPS or u.away:continue
-		var a=TAU*(n%6)/6.0
-		var r=55+38*int(n/6)
-		u.personal=Vector2(cos(a),sin(a))*r
-		u.next=0
-		n+=1
+	return movement.assign_formation(t)
 
 
 func price(t:Dictionary,k:String)->Array:
@@ -699,7 +473,7 @@ func _injured(t:Dictionary):
 	return economy._injured(t)
 
 func _closest(t:Dictionary,list:Array,point:Vector2=Vector2.INF):
-	return economy._closest(t,list,point)
+	return economy.closest(t,list,point)
 
 func command(t:Dictionary,k:String,target=null)->String:
 	return session.order(t.id,k,int(target.x) if target!=null else 0,int(target.y) if target!=null else 0,target==null).text
@@ -759,10 +533,7 @@ func unit_label(t:Dictionary,k:String)->String:
 	return R.race_unit_name(t.race,mechanic_key(k))
 
 func unit_stats(u:Dictionary)->Array:
-	if u.kind=="lord":return Tactics.FIGHTER
-	var definition=Content.get_unit_def(str(u.get("content_id","")))
-	if definition!=null:return [int(definition.hp),int(definition.attack),int(definition.attack_range),float(definition.attack_interval),int(definition.speed)]
-	return R.SOLDIER.get(str(u.kind),R.SOLDIER["sword"]).duplicate()
+	return combat.unit_stats(u)
 
 func enqueue_research(t:Dictionary,k:String)->String:
 	return production.enqueue_research(t,k)
@@ -783,13 +554,13 @@ func _advance_landmark(t:Dictionary,dt:float):
 	return construction._advance_landmark(t,dt)
 
 func _construct(t:Dictionary,u:Dictionary,b:Dictionary):
-	return construction._construct(t,u,b)
+	return construction.assign_builder(t,u,b)
 
 func _pick_work(t:Dictionary,u:Dictionary)->int:
 	return economy._pick_work(t,u)
 
 func _find_job(t:Dictionary,u:Dictionary):
-	return economy._find_job(t,u)
+	return economy.find_job(t,u)
 
 func _worker(t:Dictionary,u:Dictionary,dt:float):
 	return economy._worker(t,u,dt)
@@ -801,398 +572,70 @@ func cancel_training(t:Dictionary,index:int)->String:
 	return production.cancel_training(t,index)
 
 func _lord(t:Dictionary,u:Dictionary,dt:float):
-	if t.recruit==null:
-		troops.move(self,t,u,dt)
-		return
-	_walk(u,dt,255)
-	if u.p.distance_to(t.recruit.p)<52:
-		var v=unit(t,"worker",t.recruit.p)
-		v.labor=(t.villagers-1)%4
-		t.wanderers.erase(t.recruit)
-		t.recruit=null
-		t.minion_time=12
-		u.anchor=u.p
-		u.cmd="hold"
-		emit("coin",u.p,0.8,"",t.id,v.p)
-		if t.id==viewer:
-			audio("finish")
-			notice("流民加入 · 居民 %d 人"%t.villagers,viewer)
+	return movement._lord(t,u,dt)
 
 func direct(t:Dictionary,p:Vector2)->bool:
-	if ground(t.id,cell(t.id,p)):
-		if t.recruit!=null:
-			t.res[0]+=6
-			t.recruit=null
-		go(t,t.lord,p)
-		emit("ring",p,0.4,"",t.id)
-		return true
-	return false
+	return movement.direct(t,p)
 
 
 func tower(t:Dictionary):
-	var available=[]
-	for b in t.buildings:
-		if b.kind=="bolt" and b.build>=1 and b.hp>0:available.append(b)
-	return _closest(t,available,CENTER)
+	return ability.tower(t)
 
 func _flight(p:Vector2)->float:
-	return maxf(0.25,p.distance_to(CENTER)/615.0)
+	return ability.flight_time(p)
 
 func power(t:Dictionary,k:String)->int:
-	var spell_level:int=t.tech.get("human_royalty",0) if t.race==0 else t.tech.get("arcana",0)
-	var arc:float=1.0+spell_level*0.20
-	if "tide_lens" in t.items:arc*=1.08
-	if k=="thunder":return roundi((88+min(3,count(t,"bolt"))*12)*arc)
-	if k=="meteor":return roundi((141+min(2,count(t,"school"))*24)*arc)
-	if k=="verdict":return maxi(1,roundi(full*0.08))
-	return 0
+	return ability.power(t,k)
 
 func travel(t:Dictionary,k:String)->float:
-	if k=="meteor":return 1.1
-	if k=="verdict":return 1.2
-	var b=tower(t)
-	return _flight(b.p-Vector2(0,124)) if b!=null else 0.0
+	return ability.travel(t,k)
 
 func _cast(t:Dictionary,k:String):
-	var source=tower(t) if k=="thunder" else first(t,"hall")
-	var wait=0.9 if k=="thunder" else (2.2 if k=="meteor" else 2.5)
-	if k=="meteor":t.mana-=60.0
-	if k=="verdict":t.mana-=80.0
-	t.cool[k]=14.0 if k=="thunder" else (24.0 if k=="meteor" else 120.0)
-	var speed=travel(t,k)
-	t.cast={"kind":k,"origin":source,"team":t.id,"time":wait,"total":wait,
-		"travel":speed,"power":power(t,k),"end":elapsed+wait+ceili(speed/R.STEP)*R.STEP}
-	if t.id==viewer or phase==3:audio("charge")
+	return ability._cast(t,k)
 
 func _interrupt(t:Dictionary):
-	if t.cast==null:return
-	var kind=t.cast.kind
-	t.cool[kind]=30.0 if kind=="verdict" else minf(6.0,t.cool[kind])
-	if kind=="meteor":t.mana=minf(100,t.mana+35)
-	if kind=="verdict":t.mana=minf(100,t.mana+40)
-	emit("burst",t.cast.origin.p-Vector2(0,86),0.6)
-	t.cast=null
-	notice(R.LORDS[t.id]+"的"+R.NAME[kind]+"被打断",t.id)
+	return ability.interrupt(t)
 
 func missile(i:int,k:String,origin:Vector2,hit:Vector2,dmg:int,duration:float,enemy=null):
-	var flight=ceili(duration/R.STEP)
-	shots.append({"kind":k,"team":i,"start":origin,"p":origin,"end":hit,"pow":dmg,"duration":flight*R.STEP,
-		"eta":(turn+flight)*R.STEP,"born":turn,"due":turn+flight,"age":0.0,"enemy":enemy,"id":_new_id()})
+	return combat.missile(i,k,origin,hit,dmg,duration,enemy)
 
 func _rank(a:Dictionary,b:Dictionary)->bool:
-	if a.due!=b.due:return a.due<b.due
-	if a.team!=b.team:return priority[a.team]<priority[b.team]
-	return a.id<b.id
+	return combat._rank(a,b)
 
 func _projectiles(dt:float):
-	var due=[]
-	for s in shots:
-		s.age=(turn-s.born)*R.STEP
-		var f=clampf(s.age/s.duration,0,1)
-		if s.enemy!=null:s.end=s.enemy.p-Vector2(0,24)
-		s.p=s.start.lerp(s.end,f)
-		if s.kind in ["arrow","bow"]:s.p.y-=sin(f*PI)*(57 if s.enemy==null else 20)
-		if turn>=s.due:due.append(s)
-	if due.is_empty():return
-	due.sort_custom(_rank)
-	for s in due:
-		shots.erase(s)
-		if s.enemy!=null:
-			if s.enemy.hp>0:troops.hit(self,s.enemy,s.pow,s.team)
-		elif winner<0:
-			_hurt_boss(s)
+	return combat._projectiles(dt)
 
 func _hurt_boss(s:Dictionary):
-	var t=teams[s.team]
-	var dmg=mini(boss,s.pow)
-	if s.kind=="verdict":
-		# The final spell has a deterministic execution line and a fixed
-		# percentage hit outside that line.
-		dmg=boss if boss*100<=full*12 else mini(boss,roundi(full*0.08))
-	boss-=dmg
-	t.score+=dmg
-	t.best=maxi(t.best,dmg)
-	t.income+=dmg*0.026
-	t.mana=minf(100.0,t.mana+dmg*0.045)
-	if t.income>=1:
-		t.res[0]+=int(t.income)
-		t.income-=int(t.income)
-	red_flash=0.12
-	var big=s.kind in ["meteor","thunder","verdict"]
-	if big:
-		shake=0.34
-		audio("blast" if s.kind in ["meteor","verdict"] else "spark")
-	emit("burst" if s.kind in ["meteor","verdict"] else "bolt",s.end,0.52,"",s.team)
-	emit("damage" if not big else "crit",s.end+Vector2((s.team%2*2-1)*35,-50+28*int(s.team/2)),0.94,str(dmg),s.team)
-	logbook.push_front({"when":elapsed,"kind":s.kind,"team":s.team,"amount":dmg,"hp":boss})
-	if logbook.size()>12:logbook.pop_back()
-	var ratio=float(boss)/full
-	var next=3 if ratio<=0.1 else (2 if ratio<=0.3 else (1 if ratio<=0.7 else 0))
-	if next>phase:
-		phase=next
-		enrage_until=elapsed+2.5
-		audio("alarm")
-		notice("巨兽进入"+R.PHASE[phase]+"阶段")
-		next_wave=minf(next_wave,elapsed+7)
-	if boss<=0:
-		winner=s.team
-		lethal=s.kind
-		audio("win" if winner==viewer else "loss")
-		shake=0.65
+	return combat._hurt_boss(s)
 
 func _struck(m:Dictionary,dmg:int,team:int):
-	if m.hp<=0:return
-	m.hp-=dmg
-	m.flash=0.12
-	emit("hit",m.p-Vector2(0,24),0.27,"",team)
-	if m.hp>0:return
-	var t=teams[m.target]
-	make_corpse(m,team)
-	monsters.erase(m)
-	lookup.erase(m.id)
-	t.threats.erase(m)
-	t.kills+=1
-	t.res[0]+=4 if m.kind=="tentacle" else 2
-	if team>=0 and teams[team].race==3:teams[team].soul+=2 if m.kind=="tentacle" else 1
-	t.mana=minf(100.0,t.mana+4)
-	if m.kind=="tentacle":
-		t.res[2]+=6
-		t.gems+=1
-		emit("gain",m.p-Vector2(0,60),1.5,"+6",2)
-		if t.id==viewer:notice("击退触手 · 获得 6 矿石",viewer)
-	if m.kind!="invasion":
-		missile(t.id,"echo",m.p,CENTER,40 if m.kind=="tentacle" else 12,m.p.distance_to(CENTER)/800.0)
-	emit("splash",m.p,0.65)
+	return combat.damage_monster(m,dmg,team)
 
 func _dent(t:Dictionary,b:Dictionary,dmg:int):
-	if b.hp<=0:return
-	b.hp-=dmg
-	b.last_hit=elapsed
-	emit("hit",b.p-Vector2(0,40),0.3)
-	if b.hp>0:return
-	if b.kind=="hall":
-		b.hp=1
-		return
-	b.hp=0
-	if b.build>=1:t.count[b.kind]=maxi(0,count(t,b.kind)-1)
-	if Content.get_landmark_def(b.kind)!=null:
-		var landmark_state=t.landmarks.get(b.kind,{})
-		if str(landmark_state.get("state",""))=="constructing":
-			t.landmark_build=null
-			t.landmark_choice.erase(str(Content.get_landmark_def(b.kind).age))
-			t.landmarks.erase(b.kind)
-	if t.cast!=null and t.cast.origin.id==b.id:_interrupt(t)
-	t.buildings.erase(b)
-	lookup.erase(b.id)
-	var sz=R.area(b.kind)
-	for x in sz.x:
-		for y in sz.y:
-			var q=b.tile+Vector2i(x,y)
-			t.occupied.erase(q)
-			if meadow:
-				field.set_solid(absolute(t.id,q),false)
-				occupied_all.erase(absolute(t.id,q))
-	for u in t.people:
-		if u.kind=="worker" and u.site!=null and u.site.has("id") and u.site.id==b.id and not u.locked:
-			if u.cargo<0:u.task="idle"
-	emit("burst",b.p,0.8)
-	if t.id==viewer:
-		audio("crash")
-		notice(R.NAME[b.kind]+"被摧毁 · 可重建",1)
-	rebuild_paths(t)
+	return combat.damage_building(t,b,dmg)
 
 func _spawn(t:Dictionary,k:String,p:Vector2,warn:float,attacker:=-1):
-	var hp=int((75+phase*19)*(2.1 if k=="tentacle" else (1.2 if k=="invasion" else 1.0)))
-	var m={"kind":k,"id":_new_id(),"p":p,"spawn":p,"max":hp,"hp":hp,"target":t.id,"team":attacker,
-		"warn":warn,"duration":warn,"hit":0.35,"flash":0.0,"age":0.0,"strike":0.0,"victim":null,"home":t.base}
-	monsters.append(m)
-	lookup[m.id]=m
-	t.threats.append(m)
+	return wave._spawn(t,k,p,warn,attacker)
 
 func _waves(dt:float):
-	if mode==1 and elapsed<300.0:
-		# Keep the beast visually present, but defer its hostile production until
-		# the long-match development window has elapsed.
-		return
-	if elapsed>=next_wave:
-		wave_index+=1
-		next_wave=elapsed+[37,29,22,18][phase]
-		for t in teams:
-			var dir:Vector2=(t.base-CENTER).normalized()
-			var count_m=2+(1 if phase>=1 else 0)+(1 if phase>=3 else 0)
-			# The central beast is the only monster source. On the grassland map
-			# Every wave starts on the ring around the central beast. The warning and
-			# the actual threat therefore share a readable origin.
-			var ring=[680.0,560.0,430.0,300.0][phase]
-			for i in count_m:
-				var spread=(i-(count_m-1)*0.5)*68
-				var p=CENTER+dir*ring+dir.orthogonal()*spread
-				_spawn(t,"slime" if i==0 or phase==0 else "eye",p,1.6+0.25*i)
-		notice("第 %d 波海潮 · 守住领地"%wave_index,1)
-		audio("alarm")
-	if elapsed>=next_arm:
-		next_arm=elapsed+[50,36,26,19][phase]
-		for t in teams:
-			var aim=first(t,"hall")
-			if phase>1 and t.buildings.size()>2 and rng.randf()<0.54:
-				aim=t.buildings[rng.randi_range(1,t.buildings.size()-1)]
-			var toward=(t.base-CENTER).normalized()
-			var tentacle_pos=CENTER+toward*([620.0,510.0,390.0,260.0][phase])+toward.orthogonal()*rng.randf_range(-54.0,54.0)
-			_spawn(t,"tentacle",tentacle_pos,2.8)
-		notice("潮渊触手即将破水",3)
-	if phase>=1 and elapsed>next_weather:
-		next_weather=elapsed+34.0
-		storm_time=12
-		storm=Vector2.from_angle(rng.randf()*TAU)*300
-	storm_time=maxf(0,storm_time-dt)
-	for m in monsters.duplicate():
-		var t=teams[m.target]
-		m.age+=dt
-		m.flash-=dt
-		if m.warn>0:
-			m.warn-=dt
-			continue
-		m.hit-=dt
-		m.strike-=dt
-		var b=_closest(t,t.buildings,m.p)
-		if b==null:continue
-		var dist=m.p.distance_to(b.p)
-		var tent=m.kind=="tentacle"
-		var aim=b
-		if not tent:
-			for u in t.people:
-				if u.away or u.hp<=0 or u.kind not in R.TROOPS:continue
-				var near=m.p.distance_to(u.p)
-				if near<dist and near<=90:
-					aim=u
-					dist=near
-			if dist>46:
-				m.p=m.p.move_toward(aim.p,dt*(54+phase*9))
-				continue
-		if m.hit<=0:
-			m.hit=1.8 if tent else 1.5
-			m.strike=0.55
-			var damage=roundi((12+phase*2)*(1.55 if tent else 1.0)*(1.20 if night() else 1.0))
-			if aim.has("tile"):_dent(t,aim,damage)
-			else:
-				troops.hit(self,aim,damage,m.team)
-		if m.age>24 or (tent and m.age>13):
-			t.threats.erase(m)
-			monsters.erase(m)
-			lookup.erase(m.id)
-			m.hp=0
-			emit("splash",m.p)
+	return wave._waves(dt)
 
 func night()->bool:
-	return fmod(elapsed,125.0)>89.0
+	return wave.night()
 
 func boss_shore(p:Vector2)->bool:
-	# The central lake is a hard range gate. Only units that have reached the
-	# shoreline band can fire at the central beast on the grass map.
-	if not meadow:return true
-	var d=p.distance_to(CENTER)
-	return d>=420.0 and d<=1050.0
+	return combat.boss_shore(p)
 
 
 func _structures(t:Dictionary,dt:float):
-	if t.race==1:
-		var living=0
-		for b in t.buildings:
-			if b.kind in ["wood","farm","school"] and b.build>=1:living+=1
-		t.res[1]+=dt*0.32*living
-		t.res[3]+=dt*0.18*maxi(1,living)
-	if t.race==3:
-		t.res[3]=0
-	for b in t.buildings:
-		if b.build<1:continue
-		if b.kind=="farm":b.field=fmod(b.field+dt/11.0,1.0)
-		if b.kind in ["guard","bolt"]:
-			b.charge-=dt
-			if b.charge>0:continue
-			# Fortresses and inland guard structures defend units and buildings.
-			# Only shore bolt towers and soldiers are allowed to damage the central
-			# beast. The fort objective itself never fires at the beast.
-			var m=troops.enemy(t,b.p,335+count(t,"beacon")*90,meadow,false)
-			if m:
-				b.charge=1.24
-				missile(t.id,"bow",b.p-Vector2(0,122),m.p,26,0.25,m)
-			elif b.kind=="bolt":
-				b.charge=5.3
-				# Shore bolt towers provide the explicit anti-boss defense. The hall
-				# remains passive, while towers keep the match finishable.
-				missile(t.id,"auto",b.p-Vector2(0,120),CENTER,45,_flight(b.p))
-		if b.kind=="hall" and b.hp<90 and turn%20==0:b.hp+=1
-	t.arrows-=dt
-	# The town hall is an economic headquarters. It no longer fires global
-	# volleys at the central beast. Damage must come from units, towers,
-	# or explicitly cast abilities.
-	var cast=t.cast
-	if cast!=null:
-		cast.time-=dt
-		if cast.time<=0.0001:
-			var p:Vector2=cast.origin.p-Vector2(0,124) if cast.kind=="thunder" else Vector2(-242,-418)
-			missile(t.id,cast.kind,p,CENTER,cast.power,cast.travel)
-			t.cast=null
+	return combat._structures(t,dt)
 
 
 func _ai_build(t:Dictionary,k:String)->bool:
-	if can(t,k)!="":return false
-	var chosen=Vector2i(100,100)
-	var choices=[]
-	for xx in range(-7,9):
-		for yy in range(-5,5):
-			var c=R.adapt(t.id,Vector2i(xx,yy),R.area(k))
-			var p=spot(t.id,c,R.area(k))
-			var rank=p.length() if k in ["bolt","guard"] else p.distance_to(t.base)
-			if check_site(t,k,c,false)!="":continue
-			choices.append([rank+rng.randf_range(-10,35),c])
-	choices.sort_custom(func(a,b):return a[0]<b[0])
-	for opt in choices.slice(0,8):
-		chosen=opt[1]
-		if session.ai_order(t.id,k,chosen.x,chosen.y).ok:return true
-	return false
+	return ai._ai_build(t,k)
 
 func _ai(t:Dictionary,dt:float):
-	t.ai_timer-=dt
-	if t.ai_timer>0:return
-	var idx:int=t.id
-	t.ai_timer=rng.randf_range(2.6,5.6) if phase<3 else rng.randf_range(0.5,1.35)
-	var goal=["bolt","guard","market","school","wood","mine","house","beacon","bolt","guard"]
-	# Land-only phase. Sea logistics are intentionally unavailable.
-	if count(t,"camp")==0:goal.push_front("camp")
-	if count(t,"farm")==0:goal.push_front("farm")
-	var j:int=0
-	var total={}
-	for b in t.buildings:total[b.kind]=total.get(b.kind,0)+1
-	if (phase<3 or mode==1) and t.villagers>=3:
-		for k in goal:
-			j+=1
-			var wanted=2 if j>goal.size()-2 else 1
-			if total.get(k,0)>=wanted:continue
-			if _ai_build(t,k):break
-	if t.army<(10 if meadow else 5) and t.villagers>3 and (phase<3 or mode==1):
-		var type="bow" if idx==2 else ("raider" if idx==1 else "mage")
-		if not session.ai_order(t.id,type).ok:session.ai_order(t.id,"sword")
-	if elapsed>48 and phase<3:
-		if t.race==0:
-			if t.age<2 and t.landmark_build==null:session.ai_order(t.id,"human_ironworks" if idx%2==0 else "human_knight_order")
-			elif t.age<3 and t.landmark_build==null:session.ai_order(t.id,"human_royal_court" if idx%2==0 else "human_cathedral")
-			var human_branch=["human_engineering","human_military_discipline","human_royalty"][idx%3]
-			if t.tech.get(human_branch,0)<3:session.ai_order(t.id,human_branch)
-		else:
-			var race_landmarks:Array=R.RACE_LANDMARK_KEYS[t.race]
-			if t.level<2 and t.landmark_build==null:session.ai_order(t.id,race_landmarks[idx%2])
-			elif t.level<3 and t.landmark_build==null:session.ai_order(t.id,race_landmarks[2+idx%2])
-			var branch=["wealth","navy","wealth","arcana"][idx]
-			if t.tech[branch]<3:session.ai_order(t.id,branch)
-			elif t.level<3:session.ai_order(t.id,"crown")
-			elif t.tech.arcana<3:session.ai_order(t.id,"arcana")
-	if t.cast==null:
-		var confidence=0.7 if phase==3 else 0.48
-		if mode==2 and elapsed<2+t.id:return
-		if rng.randf()<confidence or boss<300:
-			var spell="meteor" if (rng.randf()<0.45 or idx==3) else "thunder"
-			if not session.ai_order(t.id,spell).ok:session.ai_order(t.id,"meteor" if spell=="thunder" else "thunder")
+	return ai._ai(t,dt)
 
 func _kingdom(t:Dictionary,dt:float):
 	_auto_workers(t,dt)
@@ -1217,7 +660,7 @@ func _kingdom(t:Dictionary,dt:float):
 	_structures(t,dt)
 	_special_buildings(t,dt)
 	_train(t,dt)
-	troops.maintain(self,t,dt)
+	combat.maintain(t,dt)
 	for u in t.people.duplicate():
 		if u.away:continue
 		u.anim_time+=dt
@@ -1227,10 +670,10 @@ func _kingdom(t:Dictionary,dt:float):
 		u.hurt-=dt
 		if u.kind=="lord":_lord(t,u,dt)
 		elif u.kind=="worker":_worker(t,u,dt)
-		else:troops.move(self,t,u,dt)
+		else:movement.move(t,u,dt)
 	if not is_player(t.id):
 		_ai(t,dt)
-		if meadow:troops.plan(self,t,dt)
+		if meadow:ai.plan(t,dt)
 
 func _auto_workers(t:Dictionary,dt:float):
 	return economy._auto_workers(t,dt)
@@ -1251,12 +694,12 @@ func step():
 		n.age+=R.STEP
 		if n.age>=4.0:notices.erase(n)
 	if turn==[4560,23000,1120][mode]:notice("潮势加剧 · 四岛守军齐射逐渐增强")
-	troops.objectives(self,R.STEP)
-	troops.riptide(self)
-	if turn%2==0:troops.space_out(self)
+	objective.objectives(R.STEP)
+	wave.riptide()
+	if turn%2==0:movement.space_out()
 	if turn%6==1:field.reveal(teams[viewer],night(),turn)
 	_waves(R.STEP)
-	if turn%4==1:troops.refresh_buckets(self)
+	if turn%4==1:combat.refresh_buckets()
 	for t in teams:_kingdom(t,R.STEP)
 	_projectiles(R.STEP)
 
@@ -1294,7 +737,7 @@ func apply_command(order) -> Result:
 			reason=build_wall(t,_wall_tiles(Vector2i(cells[0],cells[1]),Vector2i(cells[2],cells[3])))
 			code=&"invalid_wall"
 		"squad":
-			reason=troops.receive(self,t,k,p.ids,x,y)
+			reason=movement.receive(t,k,p.ids,x,y)
 			code=&"invalid_target"
 		_:
 			reason=_execute_action(t,k,x,y)
