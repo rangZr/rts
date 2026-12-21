@@ -1,5 +1,5 @@
 extends SceneTree
-const Room=preload("res://game/room.gd")
+const Room=preload("res://game/infrastructure/net/lan_session.gd")
 const Match=preload("res://game/match.gd")
 const R=preload("res://game/rules.gd")
 var peers=[]

@@ -12,6 +12,7 @@ var combat=preload("res://game/domain/systems/combat_system.gd").new(self)
 var movement=preload("res://game/domain/systems/movement_system.gd").new(self)
 var ability=preload("res://game/domain/systems/ability_system.gd").new(self)
 var objective=preload("res://game/domain/systems/objective_system.gd").new(self)
+var visibility=preload("res://game/domain/systems/visibility_system.gd").new(self)
 var wave=preload("res://game/domain/systems/wave_system.gd").new(self)
 var ai=preload("res://game/domain/systems/ai_system.gd").new(self)
 var setup=preload("res://game/domain/systems/setup_system.gd").new(self)
@@ -77,7 +78,7 @@ func ground(i:int,c:Vector2i)->bool:
 	return field.land(absolute(i,c)) if meadow else R.ground(c)
 
 func vision(p:Vector2)->bool:
-	return not meadow or field.visible(p)
+	return not meadow or field.fog.visible(p)
 
 func new_id()->int:
 	serial+=1
@@ -121,7 +122,7 @@ func step():
 	objective.objectives(R.STEP)
 	wave.riptide()
 	if turn%2==0:movement.space_out()
-	if turn%6==1:field.reveal(teams[viewer],wave.night(),turn)
+	visibility.refresh()
 	wave.waves(R.STEP)
 	if turn%4==1:combat.refresh_buckets()
 	for t in teams:turn_cycle.kingdom(t,R.STEP)

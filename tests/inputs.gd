@@ -148,7 +148,7 @@ func run():
 	# A guarded neutral point must be safe to select even before it is captured.
 	# Disable fog for this smoke path so the click exercises the same world hit
 	# test used by the minimap and strategic zoom.
-	g.field.no_fog=true
+	g.field.fog.no_fog=true
 	var guarded_posts=g.posts.filter(func(p):return p.guards_left>0 and p.team<0)
 	if not guarded_posts.is_empty():
 		var guarded_post=guarded_posts[0]

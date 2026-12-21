@@ -1,7 +1,7 @@
 @tool
 class_name MovementSystem
 extends "res://game/domain/systems/match_system.gd"
-const Valley=preload("res://game/valley.gd")
+const Valley=preload("res://game/domain/world/terrain_map.gd")
 const RANK={"spear":0,"sword":1,"raider":2,"lord":3,"bow":4,"mage":5,"monk":6}
 
 func rebuild_paths(t:Model.Team):
@@ -27,13 +27,13 @@ func rebuild_paths(t:Model.Team):
 			if t.recruit!=null and t.recruit.id==f.id:go(t,t.lord,f.p)
 	for b in t.buildings:
 		if b.kind=="wall" and b.gate:
-			state.field.set_solid(state.absolute(t.id,b.tile),not b.open)
+			state.field.paths.set_solid(state.absolute(t.id,b.tile),not b.open)
 
 func walkable(t:Model.Team,c:Vector2i)->bool:
 	var state=_owner.get_ref()
 	if not state.meadow:return R.ground(c) and not t.occupied.has(c)
 	var q=state.absolute(t.id,c)
-	if not state.field.open_tile(q):return false
+	if not state.field.paths.open_tile(q):return false
 	var occupied=state.occupied_all.get(q)
 	if occupied==null:return true
 	if occupied.kind=="wall":
@@ -68,10 +68,10 @@ func get_path(t:Model.Team,from:Vector2i,to:Vector2i)->PackedVector2Array:
 		for side in state.teams:
 			for gate in side.buildings:
 				if gate.kind=="wall" and gate.gate and gate.open and gate.team!=t.id:
-					state.field.set_solid(state.absolute(side.id,gate.tile),true)
+					state.field.paths.set_solid(state.absolute(side.id,gate.tile),true)
 					sealed.append(gate)
-	var path:PackedVector2Array=t.route.get_point_path(state.absolute(t.id,from),state.absolute(t.id,to)) if state.meadow else t.route.get_point_path(from,to)
-	for gate in sealed:state.field.set_solid(state.absolute(gate.team,gate.tile),false)
+	var path:PackedVector2Array=state.field.paths.find(state.absolute(t.id,from),state.absolute(t.id,to)) if state.meadow else t.route.get_point_path(from,to)
+	for gate in sealed:state.field.paths.set_solid(state.absolute(gate.team,gate.tile),false)
 	return path
 
 func go(t:Model.Team,u:Model.Unit,dest:Vector2):
@@ -92,7 +92,7 @@ func go(t:Model.Team,u:Model.Unit,dest:Vector2):
 			if closest.distance_to(gate.p)<72.0 and u.p.distance_to(dest)>96.0:
 				gate.open=true
 				gate.passage_until=state.elapsed+2.4
-				state.field.set_solid(state.absolute(t.id,gate.tile),false)
+				state.field.paths.set_solid(state.absolute(t.id,gate.tile),false)
 				rebuild_paths(t)
 	# Try the requested destination first. A closed gate makes this path fail,
 	# which is the signal used below to open automatic gates before choosing a
@@ -110,7 +110,7 @@ func go(t:Model.Team,u:Model.Unit,dest:Vector2):
 			if gate.kind!="wall" or not gate.gate or gate.open or not gate.auto_gate:continue
 			gate.open=true
 			gate.passage_until=state.elapsed+2.4
-			state.field.set_solid(state.absolute(t.id,gate.tile),false)
+			state.field.paths.set_solid(state.absolute(t.id,gate.tile),false)
 			path=get_path(t,cur,requested_end)
 			if path.is_empty():
 				end=near_tile(t,requested_end,u.p)
@@ -411,8 +411,8 @@ func space_out():
 				var push=direction*minf(2.0,(reach-d)*0.30)
 				var ac=Valley.tile(a.p-push)
 				var bc=Valley.tile(b.p+push)
-				if g.field.open_tile(ac) and ac==Valley.tile(a.p):a.p-=push
-				if g.field.open_tile(bc) and bc==Valley.tile(b.p):b.p+=push
+				if g.field.paths.open_tile(ac) and ac==Valley.tile(a.p):a.p-=push
+				if g.field.paths.open_tile(bc) and bc==Valley.tile(b.p):b.p+=push
 
 func reroute(t:Model.Team,b:Model.Building):
 	var g=_owner.get_ref()

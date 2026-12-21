@@ -1,7 +1,7 @@
 @tool
 class_name SetupSystem
 extends "res://game/domain/systems/match_system.gd"
-const Valley=preload("res://game/valley.gd")
+const Valley=preload("res://game/domain/world/terrain_map.gd")
 func initialize(variant:=0, fixed_seed:=0,map_no:=0,race_no:=0):
 	var state=_owner.get_ref()
 	state.mode=variant
@@ -40,7 +40,7 @@ func initialize(variant:=0, fixed_seed:=0,map_no:=0,race_no:=0):
 
 	if state.meadow:
 		if state.mode==2:state.wave.finale()
-		state.field.reveal(state.teams[state.viewer],false,0)
+		state.field.fog.reveal(state.teams[state.viewer],false,0)
 
 func settle(i:int):
 	var state=_owner.get_ref()
@@ -134,7 +134,7 @@ func settle(i:int):
 	nav.default_compute_heuristic=AStarGrid2D.HEURISTIC_OCTILE
 	nav.default_estimate_heuristic=AStarGrid2D.HEURISTIC_OCTILE
 	nav.update()
-	if state.meadow:t.route=state.field.nav
+	if state.meadow:t.route=state.field.paths.grid
 	for data in [["hall",-3,-3],["house",-6,-3],["camp",1,-3],["wood",4,-6],["farm",-5,1],["guard",6,-4]]:
 		var k:String=data[0]
 		state.construction.make(t,k,R.adapt(i,Vector2i(data[1],data[2]),R.area(k)),true)
@@ -215,7 +215,7 @@ func object(t:Model.Team,c:Vector2i,k:String,style:int)->Model.Site:
 	obj.p=state.spot(t.id,c)
 	obj.style=style
 	obj.team=t.id
-	if state.meadow:state.field.set_solid(state.absolute(t.id,c),true)
+	if state.meadow:state.field.paths.set_solid(state.absolute(t.id,c),true)
 	t.occupied[c]=obj
 	t.objects.append(obj)
 	return obj

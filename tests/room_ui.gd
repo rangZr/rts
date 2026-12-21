@@ -7,6 +7,7 @@ var role
 func _initialize():run.call_deferred()
 
 func screenshot(key:String):
+	if DisplayServer.get_name()=="headless":return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(tmp+"play_"+role+"_"+key+".png")
 
@@ -16,12 +17,9 @@ func fail(txt:String):
 
 func run():
 	var args=OS.get_cmdline_user_args()
-	# The room smoke test is land-only.  Keep a safe default so invoking the
-	# script without arguments reports a useful result instead of indexing an
-	# empty array.
 	if args.is_empty():
-		print("ROOM UI requires host or peer role, no standalone process started")
-		quit(0)
+		printerr("Run through tools/run_godot_test.ps1 for both LAN roles")
+		quit(2)
 		return
 	role=str(args[0])
 	if role not in ["host","peer"]:
@@ -38,6 +36,10 @@ func run():
 	app.addresses=["127.0.0.1"]
 	if role=="host":
 		app._button("lan_create")
+		if app.lan.status!="lobby":return fail("listen")
+		if args.size()==2 and args[1].is_valid_hex_number(false):
+			var ready=FileAccess.open("res://artifacts/room-"+str(args[1])+".ready",FileAccess.WRITE)
+			ready.close()
 	else:
 		for c in "127.0.0.1":
 			var e=InputEventKey.new()
@@ -47,7 +49,8 @@ func run():
 		await process_frame
 		await screenshot("join")
 		app._button("lan_join")
-	for i in 500:
+	for i in 2000:
+		if DisplayServer.get_name()=="headless":OS.delay_msec(5)
 		await process_frame
 		if app.lan.mask==3:break
 		if app.net_error!="":return fail("join")
@@ -82,7 +85,7 @@ func run():
 	for i in 36:await process_frame
 	await screenshot("battle")
 	app._act("meteor")
-	for j in 2900:
+	for j in 5800:
 		await process_frame
 		if app.net_error!="":return fail("protocol")
 		if app.screen=="result":break

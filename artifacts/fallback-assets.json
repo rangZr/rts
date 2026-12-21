@@ -112,5 +112,347 @@
     "requested_visual_id": "undead_soulwell",
     "fallback_visual_id": "house1",
     "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_idle",
+    "fallback_visual_id": "0/pawn_idle",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_idle",
+    "fallback_visual_id": "1/pawn_idle",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_idle",
+    "fallback_visual_id": "2/pawn_idle",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_idle",
+    "fallback_visual_id": "3/pawn_idle",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_hammer",
+    "fallback_visual_id": "0/pawn_run_hammer",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_hammer",
+    "fallback_visual_id": "1/pawn_run_hammer",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_hammer",
+    "fallback_visual_id": "2/pawn_run_hammer",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_hammer",
+    "fallback_visual_id": "3/pawn_run_hammer",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_axe",
+    "fallback_visual_id": "0/pawn_run_axe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_axe",
+    "fallback_visual_id": "1/pawn_run_axe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_axe",
+    "fallback_visual_id": "2/pawn_run_axe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_axe",
+    "fallback_visual_id": "3/pawn_run_axe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_pickaxe",
+    "fallback_visual_id": "0/pawn_run_pickaxe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_pickaxe",
+    "fallback_visual_id": "1/pawn_run_pickaxe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_pickaxe",
+    "fallback_visual_id": "2/pawn_run_pickaxe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_pickaxe",
+    "fallback_visual_id": "3/pawn_run_pickaxe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_knife",
+    "fallback_visual_id": "0/pawn_run_knife",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_knife",
+    "fallback_visual_id": "1/pawn_run_knife",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_knife",
+    "fallback_visual_id": "2/pawn_run_knife",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_knife",
+    "fallback_visual_id": "3/pawn_run_knife",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_gold",
+    "fallback_visual_id": "0/pawn_run_gold",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_gold",
+    "fallback_visual_id": "1/pawn_run_gold",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_gold",
+    "fallback_visual_id": "2/pawn_run_gold",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_gold",
+    "fallback_visual_id": "3/pawn_run_gold",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_wood",
+    "fallback_visual_id": "0/pawn_run_wood",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_wood",
+    "fallback_visual_id": "1/pawn_run_wood",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_wood",
+    "fallback_visual_id": "2/pawn_run_wood",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_wood",
+    "fallback_visual_id": "3/pawn_run_wood",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_meat",
+    "fallback_visual_id": "0/pawn_run_meat",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_meat",
+    "fallback_visual_id": "1/pawn_run_meat",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_meat",
+    "fallback_visual_id": "2/pawn_run_meat",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_run_meat",
+    "fallback_visual_id": "3/pawn_run_meat",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_axe",
+    "fallback_visual_id": "0/pawn_interact_axe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_axe",
+    "fallback_visual_id": "1/pawn_interact_axe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_axe",
+    "fallback_visual_id": "2/pawn_interact_axe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_axe",
+    "fallback_visual_id": "3/pawn_interact_axe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_pickaxe",
+    "fallback_visual_id": "0/pawn_interact_pickaxe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_pickaxe",
+    "fallback_visual_id": "1/pawn_interact_pickaxe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_pickaxe",
+    "fallback_visual_id": "2/pawn_interact_pickaxe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_pickaxe",
+    "fallback_visual_id": "3/pawn_interact_pickaxe",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_knife",
+    "fallback_visual_id": "0/pawn_interact_knife",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_knife",
+    "fallback_visual_id": "1/pawn_interact_knife",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_knife",
+    "fallback_visual_id": "2/pawn_interact_knife",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "orc_worker",
+    "requested_visual_id": "orc/pawn_interact_knife",
+    "fallback_visual_id": "3/pawn_interact_knife",
+    "reason": "兽族工人缺少该动作，使用本队配色的人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_idle",
+    "fallback_visual_id": "0/pawn_idle",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_run",
+    "fallback_visual_id": "0/pawn_run",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_run_hammer",
+    "fallback_visual_id": "0/pawn_run_hammer",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_run_axe",
+    "fallback_visual_id": "0/pawn_run_axe",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_run_pickaxe",
+    "fallback_visual_id": "0/pawn_run_pickaxe",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_run_knife",
+    "fallback_visual_id": "0/pawn_run_knife",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_run_gold",
+    "fallback_visual_id": "0/pawn_run_gold",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_run_wood",
+    "fallback_visual_id": "0/pawn_run_wood",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_run_meat",
+    "fallback_visual_id": "0/pawn_run_meat",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_interact_axe",
+    "fallback_visual_id": "0/pawn_interact_axe",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_interact_pickaxe",
+    "fallback_visual_id": "0/pawn_interact_pickaxe",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_interact_knife",
+    "fallback_visual_id": "0/pawn_interact_knife",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
+  },
+  {
+    "content_id": "undead_worker",
+    "requested_visual_id": "undead/pawn_interact_hammer",
+    "fallback_visual_id": "0/pawn_interact_hammer",
+    "reason": "亡灵工人暂无独立动作，沿用人类工人图集"
   }
 ]

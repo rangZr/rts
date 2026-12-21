@@ -1,8 +1,9 @@
 @tool
 extends "res://game/paint.gd"
 ## Grass, rock and water tiles come from the same atlas as the original islands.
-const Valley=preload("res://game/valley.gd")
+const Valley=preload("res://game/domain/world/terrain_map.gd")
 var map
+var textures
 var banks=[]
 var terrain_ready=false
 var blades
@@ -14,9 +15,10 @@ func bind(controller,veil:ColorRect):
 	visible=controller.world.meadow
 	fog.visible=false
 	if not visible:return
+	if terrain_ready and map==controller.world.field:return
 	map=controller.world.field
-	if terrain_ready:return
-	terrain_ready=true
+	textures=preload("res://game/presentation/world_view/map_textures.gd").new(map)
+	banks.clear()
 	var lanes=Image.create(128,128,false,Image.FORMAT_L8)
 	lanes.fill(Color.BLACK)
 	for c in map.roads:
@@ -31,24 +33,26 @@ func bind(controller,veil:ColorRect):
 	blades.shader=preload("res://game/grass.gdshader")
 	blades.set_shader_parameter("lanes",ImageTexture.create_from_image(lanes))
 	$Land.material=blades
-	$Land.draw.connect(_terrain)
-	$Relief.draw.connect(_relief)
-	$Tracks.draw.connect(_details)
+	if not terrain_ready:
+		terrain_ready=true
+		$Land.draw.connect(_terrain)
+		$Relief.draw.connect(_relief)
+		$Tracks.draw.connect(_details)
 	$Land.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	$Relief.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	$Tracks.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	for layer in get_children():layer.queue_redraw()
 	fog.material=ShaderMaterial.new()
 	fog.material.shader=preload("res://game/fog.gdshader")
-	fog.material.set_shader_parameter("sight",map.fog_texture())
+	fog.material.set_shader_parameter("sight",textures.fog_texture())
 
 func _process(dt):
 	if Engine.is_editor_hint() or not visible or not app or not map:return
 	time=app.sea_time
 	if fog:
-		fog.visible=app.screen in ["battle","finish"] and not map.no_fog
+		fog.visible=app.screen in ["battle","finish"] and not map.fog.no_fog
 		if fog.visible:
-			fog.material.set_shader_parameter("sight",map.fog_texture())
+			fog.material.set_shader_parameter("sight",textures.fog_texture())
 			fog.material.set_shader_parameter("night",app.night_mix)
 			fog.material.set_shader_parameter("overview",clampf((0.21-app.lens)/0.13,0,1))
 	queue_redraw()

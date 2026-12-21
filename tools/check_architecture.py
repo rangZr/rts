@@ -8,7 +8,13 @@ GAME = ROOT / "game"
 CORE = {"match.gd", "rules.gd", "tactics.gd", "content_registry.gd"}
 TREE = r"\b(?:get_tree\s*\(|Input\b|DisplayServer\b|InputEvent\w*\b)"
 VIEW = r"\b(?:Node2D|CanvasItem|Control|HUD|draw_\w+)\b"
-MUTATION = r"\b(?:\w+\.)*(?:teams|units|people|buildings)\b[^;\n]*?(?:(?<![=!<>])[+\-*/]?=(?!=)|\.(?:append|clear|erase|remove_at|insert|pop_back|push_back)\s*\()"
+# Match only the assignment target or a mutating receiver, including nested indexing.
+MUTATION = (
+    r"\b(?:\w+\.)*(?:teams|units|people|buildings)\b"
+    r"(?:\s*(?:\.\w+|\[(?:[^\[\]]|\[[^\]]*\])*\]))*\s*"
+    r"(?:(?<![=!<>])[+\-*/%&|^]?=(?!=)|\.(?:append|append_array|clear|erase|remove_at|"
+    r"insert|pop_back|pop_front|push_back|push_front|resize|fill|sort|shuffle|reverse|set)\s*\()"
+)
 
 
 # Preserve resource paths, ignore quoted UI prose and trailing comments.
@@ -57,6 +63,9 @@ def self_test():
         ("presentation/ui.gd", "if state.teams[0].age==1: return", False),
         ("presentation/ui.gd", "state.teams[0].res[0]-=1", True),
         ("presentation/ui.gd", "state.buildings.clear()", True),
+        ("presentation/ui.gd", "if count(state.teams[viewer])>0:label_txt+=suffix", False),
+        ("presentation/ui.gd", "if state.teams[0].age>0:state.teams[1].res[0]+=10", True),
+        ("presentation/ui.gd", "state.teams[slots[0]].people.pop_front()", True),
         ("presentation/hud/info.gd", "var t=app.world.teams[0]", True),
     ]
     for path, line, expected in examples:

@@ -183,7 +183,7 @@ func damage_building(t:Model.Team,b:Model.Building,dmg:int):
 			var q=b.tile+Vector2i(x,y)
 			t.occupied.erase(q)
 			if state.meadow:
-				state.field.set_solid(state.absolute(t.id,q),false)
+				state.field.paths.set_solid(state.absolute(t.id,q),false)
 				state.occupied_all.erase(state.absolute(t.id,q))
 	for u in t.people:
 		if u.kind=="worker" and u.site!=null and u.site.id==b.id and not u.locked:

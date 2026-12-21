@@ -1,7 +1,7 @@
 @tool
 class_name ObjectiveSystem
 extends "res://game/domain/systems/match_system.gd"
-const Valley=preload("res://game/valley.gd")
+const Valley=preload("res://game/domain/world/terrain_map.gd")
 func spawn_guardians():
 	var state=_owner.get_ref()
 	# Neutral camps use real combat entities. They stay bound to the point,

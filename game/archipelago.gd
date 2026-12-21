@@ -67,7 +67,7 @@ func refresh():
 	sea_time=preview_time
 	scale=Vector2.ONE*0.083
 	world=Simulation.new(0 if preview_stage==0 else 2,3412,0)
-	if world.meadow:world.field.no_fog=true
+	if world.meadow:world.field.fog.no_fog=true
 	connect_layers(self)
 	$Tide.refresh()
 	for layer in $Layers.get_children():layer.refresh()

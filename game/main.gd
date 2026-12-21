@@ -5,7 +5,7 @@ const R = preload("res://game/rules.gd")
 const MatchState = preload("res://game/match.gd")
 const Content = preload("res://game/content/catalog.gd")
 
-const Room = preload("res://game/room.gd")
+const Room = preload("res://game/infrastructure/net/lan_session.gd")
 var lan=Room.new()
 var connected=false
 var ip_input=""
@@ -179,8 +179,7 @@ func start(variant:int,seed_num:=0,networked:=false,race_no:=-1):
 		world.viewer=lan.slot
 		world.humans=lan.mask
 		if world.meadow:
-			world.field.seen.fill(0)
-			world.field.reveal(world.teams[world.viewer],false,-2)
+			world.visibility.reset_viewer()
 		lan.status="playing"
 	else:
 		lan.close()

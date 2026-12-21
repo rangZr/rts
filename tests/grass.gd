@@ -1,7 +1,7 @@
 extends SceneTree
 ## Deterministic objective, pathing, territory and visibility regression.
 const Game=preload("res://game/match.gd")
-const V=preload("res://game/valley.gd")
+const V=preload("res://game/domain/world/terrain_map.gd")
 const R=preload("res://game/rules.gd")
 var failures=0
 var done=0
@@ -16,7 +16,7 @@ func _initialize():
 	var g=Game.new(0,17)
 	var m=g.field
 	g.humans=15
-	check(g.posts.size()==22 and m.nav.region.size==Vector2i(128,128),"map dimensions and expanded sites")
+	check(g.posts.size()==22 and m.paths.grid.region.size==Vector2i(128,128),"map dimensions and expanded sites")
 	check(m.bridges.size()==160,"four bridges")
 	var t=g.teams[0]
 	var site=g.posts[0]
@@ -50,7 +50,7 @@ func _initialize():
 			for u in soldiers:
 				var valid=not u.path.is_empty() and u.path[-1].distance_to(post.p)<=V.RADIUS
 				for q in u.path:
-					if not m.open_tile(V.tile(q)):valid=false
+					if not m.paths.open_tile(V.tile(q)):valid=false
 				check(valid,"path from seat %d to %s %d for unit %d"%[team.id,post.kind,post.id,u.id])
 		g.troops.send(g,team,soldiers,"boss",Vector2.ZERO)
 		for u in soldiers:
@@ -59,7 +59,7 @@ func _initialize():
 	check(g.check_site(t,"outpost",out)!="","neutral territory")
 	check(g.apply_order(0,"capture~"+str(t.lord.id),site.id,0)!="","rider cannot capture solo")
 	check(g.apply_order(0,"capture~"+str(red[0].id),site.id,0)!="","enemy cannot be ordered")
-	check(not m.visible(site.p) and m.visible(t.base) and not m.visible(g.bases[1]),"fog initial")
+	check(not m.fog.visible(site.p) and m.fog.visible(t.base) and not m.fog.visible(g.bases[1]),"fog initial")
 	var unit=blue[0]
 	unit.p=site.p+Vector2(98,0)
 	for i in 80:g.troops.objectives(g,R.STEP)
@@ -88,12 +88,12 @@ func _initialize():
 	check(b.build==1 and b.p.distance_to(worker.p)<180,"on-site construction")
 	var scout=g.posts[6]
 	scout.team=0
-	m.reveal(t,false,1)
-	check(m.visible(scout.p+Vector2(960,0)),"watchtower scouting")
+	m.fog.reveal(t,false,1)
+	check(m.fog.visible(scout.p+Vector2(960,0)),"watchtower scouting")
 	scout.team=-1
-	m.reveal(t,false,2)
+	m.fog.reveal(t,false,2)
 	var hist=V.tile(scout.p+Vector2(960,0))+Vector2i(64,64)
-	check(not m.visible(scout.p+Vector2(960,0)) and m.seen[hist.y*128+hist.x]>0,"seen terrain hides current movement")
+	check(not m.fog.visible(scout.p+Vector2(960,0)) and m.fog.seen[hist.y*128+hist.x]>0,"seen terrain hides current movement")
 	for v in blue:v.p=t.base
 	red[0].p=site.p-Vector2(95,0)
 	for i in 300:g.troops.objectives(g,R.STEP)

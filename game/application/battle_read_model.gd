@@ -55,9 +55,9 @@ func _init(state, screen: Dictionary={}):
 	phase=state.phase
 	meadow=state.meadow
 	_humans=state.humans
-	no_fog=state.field.no_fog
+	no_fog=state.field.fog.no_fog
 	ui=screen.duplicate(true)
-	if ui.get("screen","")=="battle":map_image=state.field.map_texture()
+	map_image=ui.get("map_image")
 	if ui.get("placement","")=="bolt":
 		placement_flight=state.ability.flight_time(state.spot(viewer,ui.build_tile)-Vector2(0,124))
 	for t in state.teams:teams.append(_team(state,t))

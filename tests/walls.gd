@@ -29,7 +29,7 @@ func _initialize():
  check(t.res[1]==res[1]-12 and t.res[2]==res[2]-4,"wall cost per cell")
  for tile in tiles:
   var w=t.occupied[tile]
-  check(w.kind=="wall" and w.build<1.0 and a.field.open_tile(a.absolute(0,tile)),"wall starts as construction site "+str(tile))
+  check(w.kind=="wall" and w.build<1.0 and a.field.paths.open_tile(a.absolute(0,tile)),"wall starts as construction site "+str(tile))
  # AoE-style workflow: a wall foundation can be changed into a gate while a
  # farmer is still assigned to it, and the same construction job completes.
  var pending=b.teams[0]
@@ -42,19 +42,19 @@ func _initialize():
  for tick in 500:a.step()
  for tile in tiles:
   var w=t.occupied[tile]
-  check(w.build>=1.0 and not a.field.open_tile(a.absolute(0,tile)),"finished wall blocks cell "+str(tile))
+  check(w.build>=1.0 and not a.field.paths.open_tile(a.absolute(0,tile)),"finished wall blocks cell "+str(tile))
  var gate=t.occupied[tiles[1]]
  var before=t.res.duplicate()
  check(a.make_gate(t,gate)=="","convert wall to gate")
- check(gate.gate and gate.open and a.field.open_tile(a.absolute(0,gate.tile)),"open gate passage")
+ check(gate.gate and gate.open and a.field.paths.open_tile(a.absolute(0,gate.tile)),"open gate passage")
  var enemy_cell=a.absolute(0,gate.tile)-Vector2i(a.teams[1].base/64.0)
  check(not a.walkable(a.teams[1],enemy_cell),"enemy cannot use open gate")
  check(t.res[1]==before[1]-2 and t.res[2]==before[2]-1,"gate conversion cost")
  a.toggle_gate(t,gate)
- check(not gate.open and not a.field.open_tile(a.absolute(0,gate.tile)),"closed gate blocks")
+ check(not gate.open and not a.field.paths.open_tile(a.absolute(0,gate.tile)),"closed gate blocks")
  a.toggle_gate_auto(t,gate)
- check(gate.open and gate.auto_gate and a.field.open_tile(a.absolute(0,gate.tile)),"auto gate reopens")
+ check(gate.open and gate.auto_gate and a.field.paths.open_tile(a.absolute(0,gate.tile)),"auto gate reopens")
  for i in 100:a.step()
- check(not gate.open and not a.field.open_tile(a.absolute(0,gate.tile)),"auto gate closes after passage")
+ check(not gate.open and not a.field.paths.open_tile(a.absolute(0,gate.tile)),"auto gate closes after passage")
  print("WALLS ",checks," checks, ",failures," failures")
  quit(0 if failures==0 else 1)

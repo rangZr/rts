@@ -1,7 +1,7 @@
 @tool
 class_name ConstructionSystem
 extends "res://game/domain/systems/match_system.gd"
-const Valley=preload("res://game/valley.gd")
+const Valley=preload("res://game/domain/world/terrain_map.gd")
 
 func make(t:Model.Team,k:String,c:Vector2i,ready:=false)->Model.Building:
 	var state=_owner.get_ref()
@@ -42,7 +42,7 @@ func make(t:Model.Team,k:String,c:Vector2i,ready:=false)->Model.Building:
 				# A wall is a construction site until a worker finishes it.
 				# Other buildings keep their original footprint reservation while
 				# under construction so workers can build safely around them.
-				state.field.set_solid(here,ready or k!="wall")
+				state.field.paths.set_solid(here,ready or k!="wall")
 				state.occupied_all[here]=b
 	if ready:t.count[k]=t.count.get(k,0)+1
 	return b
@@ -65,13 +65,13 @@ func wall_accessible(t:Model.Team,tiles:Array)->bool:
 	var changed=[]
 	for c in tiles:
 		var q=state.absolute(t.id,c)
-		if state.field.open_tile(q):
-			state.field.set_solid(q,true)
+		if state.field.paths.open_tile(q):
+			state.field.paths.set_solid(q,true)
 			changed.append(q)
 	var start=state.absolute(t.id,state.cell(t.id,t.people[0].p if not t.people.is_empty() else t.base))
-	if not state.field.open_tile(start):
+	if not state.field.paths.open_tile(start):
 		for d in Valley.DIRS:
-			if state.field.open_tile(start+d):
+			if state.field.paths.open_tile(start+d):
 				start+=d
 				break
 	var queue=[start]
@@ -82,18 +82,18 @@ func wall_accessible(t:Model.Team,tiles:Array)->bool:
 		idx+=1
 		for d in Valley.DIRS:
 			var nxt=cur+d
-			if state.field.open_tile(nxt) and not seen.has(nxt):
+			if state.field.paths.open_tile(nxt) and not seen.has(nxt):
 				seen[nxt]=true
 				queue.append(nxt)
 	for u in t.people:
 		if u.kind=="worker" and not anchor_reached(u.p,seen):
-			for q in changed:state.field.set_solid(q,false)
+			for q in changed:state.field.paths.set_solid(q,false)
 			return false
 	for source in t.sources.slice(0,2):
 		if source!=null and not anchor_reached(source.p,seen):
-			for q in changed:state.field.set_solid(q,false)
+			for q in changed:state.field.paths.set_solid(q,false)
 			return false
-	for q in changed:state.field.set_solid(q,false)
+	for q in changed:state.field.paths.set_solid(q,false)
 	return true
 
 func anchor_reached(p:Vector2,seen:Dictionary)->bool:
@@ -252,7 +252,7 @@ func make_gate(t:Model.Team,b:Model.Building)->String:
 	b.open=true
 	b.auto_gate=true
 	b.passage_until=state.elapsed+2.0
-	state.field.set_solid(state.absolute(t.id,b.tile),false)
+	state.field.paths.set_solid(state.absolute(t.id,b.tile),false)
 	state.movement.rebuild_paths(t)
 	state.emit("ring",b.p,0.7,"",t.id)
 	return ""
@@ -266,7 +266,7 @@ func toggle_gate(t:Model.Team,b:Model.Building):
 	else:
 		b.auto_gate=false
 		b.passage_until=0.0
-	state.field.set_solid(state.absolute(t.id,b.tile),not b.open)
+	state.field.paths.set_solid(state.absolute(t.id,b.tile),not b.open)
 	state.movement.rebuild_paths(t)
 	state.notice("城门已"+("开启" if b.open else "关闭"),t.id)
 
@@ -277,7 +277,7 @@ func toggle_gate_auto(t:Model.Team,b:Model.Building):
 	if b.auto_gate:
 		if not b.open:
 			b.open=true
-			state.field.set_solid(state.absolute(t.id,b.tile),false)
+			state.field.paths.set_solid(state.absolute(t.id,b.tile),false)
 			state.movement.rebuild_paths(t)
 		b.passage_until=state.elapsed+2.4
 	else:b.passage_until=0.0
@@ -472,7 +472,7 @@ func work_site(t:Model.Team,u:Model.Unit,dt:float):
 			if b.kind=="wall":
 				# A gate remains a passage after its masonry completes.  A plain
 				# wall becomes solid at the end of construction.
-				state.field.set_solid(state.absolute(t.id,b.tile),not b.gate or not b.open)
+				state.field.paths.set_solid(state.absolute(t.id,b.tile),not b.gate or not b.open)
 				state.movement.rebuild_paths(t)
 				for side in state.teams:
 					if side.id!=t.id:state.movement.rebuild_paths(side)
@@ -504,7 +504,7 @@ func update_gates(t:Model.Team):
 			else:
 				b.open=false
 				b.passage_until=0.0
-				state.field.set_solid(state.absolute(t.id,b.tile),true)
+				state.field.paths.set_solid(state.absolute(t.id,b.tile),true)
 				state.movement.rebuild_paths(t)
 
 func site(t:Model.Team,k:String,c:Vector2i,paths:bool)->String:
@@ -530,7 +530,7 @@ func site(t:Model.Team,k:String,c:Vector2i,paths:bool)->String:
 		for y in size.y:
 			var v=root+Vector2i(x,y)
 			if not map.land(v) or map.bridges.has(v):return "请避开河道和桥梁"
-			if not map.open_tile(v):return "这里已有建筑或障碍"
+			if not map.paths.open_tile(v):return "这里已有建筑或障碍"
 	if not paths:return ""
 	# Verify access to every face around the new footprint, without a map-wide flood.
 	var area=Rect2i(root,size)
@@ -539,7 +539,7 @@ func site(t:Model.Team,k:String,c:Vector2i,paths:bool)->String:
 	for x in range(rim.position.x,rim.end.x):
 		for y in range(rim.position.y,rim.end.y):
 			var p=Vector2i(x,y)
-			if not area.has_point(p) and map.open_tile(p):perimeter.append(p)
+			if not area.has_point(p) and map.paths.open_tile(p):perimeter.append(p)
 	if perimeter.is_empty():return "需为居民留出通路"
 	var open=[perimeter[0]]
 	var visited={perimeter[0]:true}
@@ -550,7 +550,7 @@ func site(t:Model.Team,k:String,c:Vector2i,paths:bool)->String:
 		if perimeter.is_empty():break
 		for dir in Valley.DIRS:
 			var p=one+dir
-			if not area.has_point(p) and bounds.has_point(p) and not visited.has(p) and map.open_tile(p):
+			if not area.has_point(p) and bounds.has_point(p) and not visited.has(p) and map.paths.open_tile(p):
 				visited[p]=true
 				open.append(p)
 	if not perimeter.is_empty():return "需为居民留出通路"
@@ -562,6 +562,6 @@ func site(t:Model.Team,k:String,c:Vector2i,paths:bool)->String:
 		for x in range(-1,foot.x+1):
 			for y in range(-1,foot.y+1):
 				var q=pos+Vector2i(x,y)
-				if not area.has_point(q) and map.open_tile(q):access=true
+				if not area.has_point(q) and map.paths.open_tile(q):access=true
 		if not access:return "请保留相邻建筑的出入口"
 	return ""

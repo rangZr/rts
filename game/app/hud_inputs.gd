@@ -37,6 +37,8 @@ static func capture(app) -> Dictionary:
 		"tooltips":app.tooltips,
 		"zoom_goal":app.zoom_goal
 	}
+	if app.screen=="battle" and app.world.meadow:
+		ui.map_image=app.get_node("Archipelago/Meadow").textures.map_texture()
 	ui.audio={"on":app.audio.on,"music_on":app.audio.music_on}
 	var room=app.lan
 	ui.lan={"host":room.host,"ip":room.ip,"map_id":room.map_id,"mask":room.mask,

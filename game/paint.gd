@@ -17,7 +17,7 @@ const RUST=Palette.RUST
 const MOSS=Palette.MOSS
 const DANGER=Palette.DANGER
 const TXT=Palette.TXT
-var textures:Dictionary={}
+var texture_store=preload("res://game/presentation/render/texture_store.gd").new()
 var app
 var time:=0.0
 var measure_layout=false
@@ -29,9 +29,7 @@ func _ready():
 	texture_repeat=CanvasItem.TEXTURE_REPEAT_DISABLED
 
 func tex(key:String)->Texture2D:
-	if not textures.has(key):
-		textures[key]=load("res://art/"+key+".png")
-	return textures[key]
+	return texture_store.texture(key)
 
 func box(x:float,y:float,w:float,h:float,col:Color):
 	if w<=0 or h<=0:return
