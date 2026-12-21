@@ -1,0 +1,116 @@
+[
+  {
+    "content_id": "human_colossus",
+    "requested_visual_id": "0/giant_run",
+    "fallback_visual_id": "0/lancer_run",
+    "reason": "未提供该单位的独立行军图集"
+  },
+  {
+    "content_id": "legacy_elf_deer",
+    "requested_visual_id": "generated_units/elf_deer",
+    "fallback_visual_id": "0/lancer_run",
+    "reason": "未提供该单位的独立行军图集"
+  },
+  {
+    "content_id": "legacy_undead_raider",
+    "requested_visual_id": "generated_units/undead_raider",
+    "fallback_visual_id": "0/lancer_run",
+    "reason": "未提供该单位的独立行军图集"
+  },
+  {
+    "content_id": "human_ironworks",
+    "requested_visual_id": "human_ironworks",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "human_knight_order",
+    "requested_visual_id": "human_knight_order",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "human_royal_court",
+    "requested_visual_id": "human_royal_court",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "human_cathedral",
+    "requested_visual_id": "human_cathedral",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "elf_moonwell",
+    "requested_visual_id": "elf_moonwell",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "elf_lifetree",
+    "requested_visual_id": "elf_lifetree",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "elf_stargrove",
+    "requested_visual_id": "elf_stargrove",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "elf_thornspire",
+    "requested_visual_id": "elf_thornspire",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "orc_warbanner",
+    "requested_visual_id": "orc_warbanner",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "orc_ancestral_fire",
+    "requested_visual_id": "orc_ancestral_fire",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "orc_bloodforge",
+    "requested_visual_id": "orc_bloodforge",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "orc_warchief_hall",
+    "requested_visual_id": "orc_warchief_hall",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "undead_soulforge",
+    "requested_visual_id": "undead_soulforge",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "undead_crypt",
+    "requested_visual_id": "undead_crypt",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "undead_necropolis",
+    "requested_visual_id": "undead_necropolis",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  },
+  {
+    "content_id": "undead_soulwell",
+    "requested_visual_id": "undead_soulwell",
+    "fallback_visual_id": "house1",
+    "reason": "地标暂无专用模型，沿用已登记的民居外观"
+  }
+]

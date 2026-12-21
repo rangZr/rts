@@ -2,7 +2,7 @@
 extends RefCounted
 ## Selection orders, formations and map objectives shared by all human slots.
 const R=preload("res://game/rules.gd")
-const Content=preload("res://game/content_registry.gd")
+const Content=preload("res://game/content/catalog.gd")
 const Valley=preload("res://game/valley.gd")
 const OPS=["march","attack","follow","capture","boss","stance","hold","rallycamp","wall"]
 const RANK={"spear":0,"sword":1,"raider":2,"lord":3,"bow":4,"mage":5,"monk":6}

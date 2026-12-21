@@ -1,5 +1,5 @@
 extends "res://game/paint.gd"
-const Content=preload("res://game/content_registry.gd")
+const Content=preload("res://game/content/catalog.gd")
 var grass_icon
 const AVATAR=["ui/av1","ui/av2","ui/av3","ui/av4"]
 var buttons=[]
@@ -674,7 +674,8 @@ func _production_selection(building_kind:String):
 	var gap:=4.0
 	for i in roster.size():
 		var card_x:=204.0+i*(card_width+gap)
-		_card(roster[i],Rect2(card_x,586,card_width,78),str(i+1),true,game.unit_label(home,roster[i]))
+		var title=game.session.view.production_card(home.id,roster[i]).name if roster[i]=="human_spearman" else game.unit_label(home,roster[i])
+		_card(roster[i],Rect2(card_x,586,card_width,78),str(i+1),true,title)
 	var queue=[]
 	for tr in home.trains:
 		queue.append("生产 "+game.unit_label(home,str(tr.get("role","sword")))+" %.1f秒"%float(tr.get("remain",0.0)))
@@ -871,10 +872,16 @@ func _tooltip():
 		var slot=int(k.right(1))
 		title="装备槽 %d"%(slot+1)
 		var item_def=Content.get_item_def(str(home.items[slot])) if slot<home.items.size() else null
-		detail="空装备槽" if item_def==null else str(item_def.get("effect","装备效果"))
+		detail="空装备槽" if item_def==null else str(item_def.effect)
 	elif k.begins_with("cancel_train"):
 		title="取消生产"
 		detail="点击取消这条训练订单并退还全部费用。"
+	elif k=="human_spearman":
+		var card=game.session.view.production_card(home.id,k)
+		title=card.name
+		detail=card.description
+		extra=R.cost_text(card.cost)+"    训练 %d 秒"%card.time
+		issue=card.issue
 	elif R.TIP.has(k):
 		title=R.NAME[k]
 		detail=R.TIP[k]

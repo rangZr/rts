@@ -5,7 +5,12 @@ const R = preload("res://game/rules.gd")
 const CENTER = Vector2(0,-34)
 const Valley=preload("res://game/valley.gd")
 const Tactics=preload("res://game/tactics.gd")
-const Content=preload("res://game/content_registry.gd")
+const Content=preload("res://game/content/catalog.gd")
+const Visuals=preload("res://game/content/visuals.gd")
+const Session=preload("res://game/application/battle_session.gd")
+const Result=preload("res://game/application/command_result.gd")
+const Production=preload("res://game/domain/systems/production_system.gd")
+var session=Session.new(self)
 var mode:=0
 var meadow:=true
 var field
@@ -236,43 +241,10 @@ func content_id_for(t:Dictionary,k:String)->String:
 ## lookup in the simulation makes the barracks and academy cards use the same
 ## eight immutable unit definitions as the training queue.
 func roster_for_building(t:Dictionary,building_kind:String)->Array:
-	var out:Array=[]
-	var race_index:=clampi(int(t.get("race",0)),0,Content.RACES.size()-1)
-	for unit_id in Content.RACES[race_index].roster:
-		var definition=Content.get_unit_def(str(unit_id))
-		if definition!=null and str(definition.get("required_building","camp"))==building_kind:
-			out.append(str(unit_id))
-	return out
+	return Content.roster(t.race,building_kind)
 
-## Returns the normalized art sheet for a content unit.  The three legacy
-## races use the supplied four-direction sheets converted to the same 192 px
-## animation-strip format as the rest of the game. A human spearman sheet is
-## the explicit fallback when a future legacy unit has no supplied artwork.
 func unit_art_key(k:String)->String:
-	var requested:=str(k)
-	var definition=Content.get_unit_def(requested)
-	if definition==null:
-		var mechanic=mechanic_key(requested)
-		var race_name=["human","elf","orc","undead"][clampi(int(viewer),0,3)]
-		if race_name!="human":requested="legacy_"+race_name+"_"+mechanic
-	# Human definitions use their own faction sheets. This keeps each human
-	# card distinct while retaining a deterministic silhouette for the roster.
-	if definition!=null and int(definition.get("race",-1))==0:
-		var human_model:=str(definition.get("visual_key","lancer"))
-		var human_key:="0/"+human_model+"_run"
-		if ResourceLoader.exists("res://art/"+human_key+".png"):return human_key
-	if requested.begins_with("legacy_"):
-		# The design's plague ballista has no matching supplied four-direction
-		# sheet. Keep this slot visibly honest by using the human spearman
-		# fallback instead of borrowing an unrelated faction silhouette.
-		if requested=="legacy_undead_raider":return "0/lancer_run"
-		var parts=requested.split("_")
-		if parts.size()>=3:
-			var generated="generated_units/"+str(parts[1])+"_"+str(parts[2])
-			if ResourceLoader.exists("res://art/"+generated+".png"):return generated
-	# Missing art uses the human spearman as the explicit replacement requested
-	# by the art specification.
-	return "0/lancer_run"
+	return Visuals.unit_sheet(k)
 
 func runtime_mechanic_key(content_id:String, fallback:String="")->String:
 	if content_id.is_empty():return mechanic_key(fallback)
@@ -390,7 +362,7 @@ func unit(t:Dictionary,k:String,p:Vector2)->Dictionary:
 		"speed_scale":speed_scale,
 		"range_scale":1.0,
 		"attack_tags":attack_tags,"defense_tags":defense_tags,
-		"signature":str(definition.get("signature","")) if definition!=null else "",
+		"signature":str(definition.signature) if definition!=null else "",
 		"supply":unit_supply_for(t,content_id) if definition!=null else 1}
 	troops.init_unit(u)
 	lookup[u.id]=u
@@ -912,7 +884,7 @@ func can(t:Dictionary,k:String)->String:
 		var era:int=t.age if t.race==0 else t.level
 		if era<int(definition.age):return "需要时代 %d"%int(definition.age)
 		if count(t,str(definition.required_building))<=0:return "需要"+R.NAME.get(str(definition.required_building),str(definition.required_building))
-		for extra in definition.get("extra_buildings",[]):
+		for extra in definition.extra_buildings:
 			if count(t,str(extra))<=0:return "需要"+R.NAME.get(str(extra),str(extra))
 	var progression:int=t.age if t.race==0 else t.level
 	if R.BUILD_LEVEL.has(k) and progression<R.BUILD_LEVEL[k]:return "需要时代 %d"%R.BUILD_LEVEL[k]
@@ -1094,7 +1066,17 @@ func _closest(t:Dictionary,list:Array,point:Vector2=Vector2.INF):
 			found=u
 	return found
 
+func apply_command(order) -> Result:
+	var team=teams[order.player_slot]
+	var unit_def=Content.get_unit_def(order.command_id)
+	var reason=can(team,unit_def.id)
+	if reason!="":
+		return Result.new(Production.training_error(self,team,unit_def),reason)
+	Production.enqueue(self,team,unit_def.id)
+	return Result.new()
+
 func command(t:Dictionary,k:String,target=null)->String:
+	if k=="human_spearman":return session.order(t.id,k).text
 	var requested:=str(k)
 	var definition=Content.get_unit_def(requested)
 	k=mechanic_key(requested)
@@ -1188,11 +1170,11 @@ func enqueue_research(t:Dictionary,k:String)->String:
 	var definition=Content.get_tech_def(requested)
 	var bill:Array
 	var duration:float
-	if definition!=null:
-		var base:Array=definition.get("base_cost",[0,0,0,0]).duplicate()
+	if definition!=null and not definition.classic:
+		var base:Array=definition.base_cost.duplicate()
 		bill=[]
 		for value in base:bill.append(int(value)*next_level if requested!="final_verdict" else int(value))
-		var times:Array=definition.get("research_time",[60])
+		var times:Array=definition.research_time
 		duration=float(times[mini(next_level-1,times.size()-1)])
 	else:
 		bill=price(t,key)
@@ -1203,7 +1185,7 @@ func enqueue_research(t:Dictionary,k:String)->String:
 	var entry={"line":key,"id":requested,"level":next_level,"remain":duration,"total":duration}
 	if t.research==null:t.research=entry
 	else:t.research_queue.append(entry)
-	if t.id==viewer:notice(str(definition.get("name",R.NAME.get(key,key)) if definition!=null else R.NAME.get(key,key))+"已入队 · %.0f 秒"%duration,t.id)
+	if t.id==viewer:notice(str(definition.name if definition!=null else R.NAME.get(key,key))+"已入队 · %.0f 秒"%duration,t.id)
 	var hall=first(t,"hall")
 	if hall!=null:emit("ring",hall.p,0.8,"",t.id)
 	return ""
