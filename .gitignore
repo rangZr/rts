@@ -2,7 +2,13 @@
 .godot/
 /android/
 
-# Generated executables and third-party sprite packs are local to this workspace.
-/build/
-/docs/last-tide/packs/
-/art/*/
+# Local exports can include old source snapshots and download sessions.
+/build/*
+!/build/.gdignore
+
+# The actual game assets, source art, attribution and asset ZIPs are tracked.
+/art/external/**/*.html
+/art/external/**/*.js
+/art/external/**/*.error.txt
+/art/external/**/cookies.txt
+/art/external/**/download.json

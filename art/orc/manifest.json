@@ -1,0 +1,14 @@
+{
+  "frame_size": "192x192",
+  "fps": 10,
+  "frames_per_sheet": 6,
+  "units": ["warrior", "archer", "lancer", "monk", "pawn"],
+  "sheets": {
+    "warrior": ["warrior_run.png", "warrior_attack1.png", "warrior_death.png"],
+    "archer": ["archer_run.png", "archer_shoot.png", "archer_death.png"],
+    "lancer": ["lancer_run.png", "lancer_right_attack.png", "lancer_death.png"],
+    "monk": ["monk_run.png", "monk_heal.png", "monk_death.png"],
+    "pawn": ["pawn_run.png", "pawn_interact_hammer.png", "pawn_death.png"]
+  },
+  "reference": ["user-provided skeleton animation sheet", "user-provided orc character sheet"]
+}

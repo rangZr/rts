@@ -1,0 +1,21 @@
+{
+  "source": "D:\\gameMake\\rts\\art\\elf\\source_elf_roster.png",
+  "frame_size": "192x192",
+  "fps": 10,
+  "actions": {
+    "run": 6,
+    "attack": 4,
+    "death": 4
+  },
+  "units": [
+    "swordsman",
+    "ranger",
+    "mage",
+    "rogue",
+    "guardian",
+    "druid",
+    "treant",
+    "stag",
+    "priest"
+  ]
+}

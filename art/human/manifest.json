@@ -1,0 +1,50 @@
+﻿{
+    "frame_size":  {
+                       "warrior":  "192x192",
+                       "archer":  "192x192",
+                       "monk":  "192x192",
+                       "pawn":  "192x192",
+                       "lancer":  "320x320"
+                   },
+    "fps":  10,
+    "units":  [
+                  "warrior",
+                  "archer",
+                  "lancer",
+                  "monk",
+                  "pawn"
+              ],
+    "actions":  {
+                    "move":  "existing run atlas",
+                    "attack":  "existing attack atlas",
+                    "death":  8
+                },
+    "frame_counts":  {
+                         "warrior":  {
+                                         "move":  6,
+                                         "attack":  8,
+                                         "death":  8
+                                     },
+                         "archer":  {
+                                        "move":  4,
+                                        "attack":  8,
+                                        "death":  8
+                                    },
+                         "lancer":  {
+                                        "move":  6,
+                                        "attack":  3,
+                                        "death":  8
+                                    },
+                         "monk":  {
+                                      "move":  4,
+                                      "attack":  11,
+                                      "death":  8
+                                  },
+                         "pawn":  {
+                                      "move":  6,
+                                      "attack":  3,
+                                      "death":  8
+                                  }
+                     },
+    "source":  "art/0..art/3 Tiny Swords team-colour atlases"
+}

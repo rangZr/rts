@@ -1,0 +1,32 @@
+{
+  "source_folder": "art/sucai",
+  "format": "four direction rows, six repeated 192x192 frames per row",
+  "background": "dark neutral presentation background removed",
+  "fallback": "res://art/0/lancer_run.png",
+  "units": {
+    "elf_sword": "精灵快剑手_四向像素图_v01.png",
+    "elf_bow": "精灵弓箭手_四向像素图_v01.png",
+    "elf_spear": "飞龙骑士_四向像素图_v01.png",
+    "elf_monk": "精灵突袭游侠_四向像素图_v01.png",
+    "elf_mage": "林地德鲁伊_四向像素图_v01.png",
+    "elf_raider": "精灵弩车_四向像素图_v01.png",
+    "orc_sword": "兽人步兵_四向像素图_v01.png",
+    "orc_bow": "兽人投斧猎手_四向像素图_v01.png",
+    "orc_spear": "兽族投石车_四向像素图_v01.png",
+    "orc_monk": "兽人狂战士_四向像素图_v01.png",
+    "orc_mage": "兽人萨满_四向像素图_v01.png",
+    "orc_raider": "飞龙骑士_四向像素图_v01.png",
+    "undead_sword": "骸骨卫士_四向像素图_v01.png",
+    "undead_bow": "腐毒射手_四向像素图_v01.png",
+    "undead_spear": "石像鬼_四向像素图_v01.png",
+    "undead_monk": "亡灵屠夫_四向像素图_v01.png",
+    "undead_mage": "死灵巫师_四向像素图_v01.png",
+    "undead_raider": "human fallback: art/0/lancer_run.png",
+    "elf_tree": "战争古树_四向像素图_v01.png",
+    "elf_deer": "human fallback: art/0/lancer_run.png",
+    "orc_shaman": "兽人萨满_四向像素图_v01.png",
+    "orc_rhino": "战争巨犀_四向像素图_v01.png",
+    "undead_necromancer": "死灵巫师_四向像素图_v01.png",
+    "undead_dragon": "骨龙_四向像素图_v01.png"
+  }
+}

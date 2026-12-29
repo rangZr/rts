@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://uvcitkwl8ung"
+
+[deps]
+
+files=["res://art/sucai/图片重命名对照表.新文件名.translation", "res://art/sucai/图片重命名对照表.SHA256.translation"]
+
+source_file="res://art/sucai/图片重命名对照表.csv"
+dest_files=["res://art/sucai/图片重命名对照表.新文件名.translation", "res://art/sucai/图片重命名对照表.SHA256.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
