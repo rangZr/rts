@@ -1,10 +1,10 @@
 extends SceneTree
 ## Checkpoints only contain stable simulation values. No node or object identities.
 const Game = preload("res://game/match.gd")
-const BASELINE = "res://tests/golden/v060.json"
-const LAND_ECONOMY = "res://tests/golden/economy_land.json"
-const BASELINE_HASH = "85e40f8cba7d29cc5130740f3d67ec751ecf78ea2e0d9588dc54ea143447141e"
-const LAND_HASH = "beb8941a8f618c2ee13fc9a5f06a341a0392fd71631a3884b8307090ac90a974"
+const BASELINE = "res://tests/golden/v060_workers.json"
+const LAND_ECONOMY = "res://tests/golden/economy_land_workers.json"
+const BASELINE_HASH = "561b541f650422cfcaaeee965850cc19dba84bb3f8ccc7433102c4436f710351"
+const LAND_HASH = "f04b9c1610e9641a78799476bf94e32468540c6b89af450e00a960b0996f2385"
 const CHECKPOINTS = [1, 30, 101, 241, 500, 1000, 2000, 4000]
 
 func digest(values: Array) -> String:
@@ -90,7 +90,7 @@ func _initialize():
 		printerr("FAIL no terminal winner")
 		quit(1)
 		return
-	# Both references were frozen before the removal. Never write either file.
+	# These references freeze the current four-race worker rules. Never write either file.
 	if FileAccess.get_sha256(BASELINE)!=BASELINE_HASH or FileAccess.get_sha256(LAND_ECONOMY)!=LAND_HASH:
 		printerr("FAIL missing or changed Golden reference")
 		quit(1)

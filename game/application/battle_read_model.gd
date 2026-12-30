@@ -144,6 +144,7 @@ func is_player(slot:int)->bool:
 	return bool(_humans & (1<<slot))
 
 func unit_label(team,id:String)->String:
+	if id=="worker":return R.race_unit_name(team.race,"worker")
 	var unit=Catalog.get_unit_def(id)
 	return unit.name if unit!=null else R.race_unit_name(team.race,id)
 

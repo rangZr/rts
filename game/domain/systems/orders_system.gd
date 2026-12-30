@@ -43,7 +43,7 @@ func execute_action(t:Model.Team,k:String,x:int,y:int)->String:
 		"cancel_train":return state.production.cancel_training(t,x)
 		"hero1","hero2","hero3":return state.ability.hero_cast(t,int(k.right(1)))
 		"worker_auto_toggle","focus_next":
-			if t.race not in [0,2]:return "当前种族不适用"
+			if t.race not in [0,1,2,3]:return "当前种族不适用"
 			if k=="worker_auto_toggle":
 				t.worker_auto=not t.worker_auto
 				state.notice("自动劳动力"+("已开启" if t.worker_auto else "已关闭"),t.id)

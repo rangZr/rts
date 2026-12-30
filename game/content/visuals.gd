@@ -19,6 +19,7 @@ static func worker_sheet(race: int, team: int, source: String, exists: Callable 
 	var prefix=str(team)+"/"
 	if race==3:prefix="undead/"
 	if race==2:prefix="orc/"
+	if race==1:prefix="elf/"
 	if exists.call("res://art/"+prefix+source+".png"):return prefix+source
 	if race==2 and source=="pawn_run" and exists.call("res://art/orc/pawn_move.png"):
 		return "orc/pawn_move"

@@ -21,7 +21,7 @@ const NAMES={
 	"trade": "交易",
 	"repair": "修缮",
 	"lord": "领主",
-	"worker": "居民",
+	"worker": "农民",
 	"guardian": "守护者",
 	"kraken": "潮渊巨兽",
 	"tentacle": "巨兽触手",

@@ -52,7 +52,7 @@ func _initialize():
 			var kind=["human","elf","orc","undead"][race]
 			for action in Visuals.WORKER_ACTIONS:
 				var source="pawn_"+action
-				var requested=(kind+"/" if race>=2 else prefix)+source
+				var requested=(kind+"/" if race>=1 else prefix)+source
 				inspect(kind+"_worker",requested,Visuals.worker_sheet(race,team,source))
 	var registered=JSON.parse_string(FileAccess.get_file_as_string("res://artifacts/fallback-assets.json"))
 	for entry in registered:

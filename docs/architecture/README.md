@@ -11,7 +11,7 @@ $engine = if ($env:GODOT_BIN) { $env:GODOT_BIN } else { 'godot' }
 & $engine --headless --path . --script tools/benchmark.gd
 ```
 
-每项须返回 0。全量测试递归发现 tests 下每个 gd 脚本，分别启动引擎，完整输出保存在 artifacts/test-results.json。异常或超时单独留档。Golden 校验两份只读基准的 SHA-256。模拟和终局的 12 个检查点取自 tests/golden/v060.json，经济场景的 5 个检查点取自移除前已冻结的 tests/golden/economy_land.json。实际值写入 artifacts/golden-actual.json。禁止按当前结果更新基准。先比较随机数、系统调用顺序、对象排序、命令与 tick、数值类型。
+每项须返回 0。全量测试递归发现 tests 下每个 gd 脚本，分别启动引擎，完整输出保存在 artifacts/test-results.json。异常或超时单独留档。Golden 校验当前四族工人规则的两份只读基准 `tests/golden/v060_workers.json` 与 `tests/golden/economy_land_workers.json` 的 SHA-256。旧版 `v060.json` 与 `economy_land.json` 继续保留，供历史复验使用。实际值写入 artifacts/golden-actual.json。禁止按当前结果覆盖基准。先比较随机数、系统调用顺序、对象排序、命令与 tick、数值类型。
 
 基准使用 9911、4 队、1000 个固定步长。一轮热身，七轮计时，取中位数，排除建图和序列化。从 P7 起，中位耗时上限为 P0 的 105%。模拟顺序保持据点、潮汐、分离、视野、怪物、空间索引、四队、投射物。
 

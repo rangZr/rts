@@ -94,7 +94,14 @@ static func death_sprite(canvas,corpse:Model.Corpse)->bool:
 	var key=str(team)+"/"+source
 	var frame_count=8
 	var duration=0.8
-	if race==1 and kind!="worker":
+	if kind=="worker" and race in [1,2,3]:
+		var worker_prefix=["","elf/","orc/","undead/"][race]
+		var worker_key=worker_prefix+"pawn_death"
+		if ResourceLoader.exists("res://art/"+worker_key+".png"):
+			key=worker_key
+			frame_count=8
+			duration=0.8
+	elif race==1:
 		key="elf/"+elf_unit_name(kind)+"_death"
 		frame_count=4
 		duration=0.4

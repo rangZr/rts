@@ -370,7 +370,7 @@ func worker(t:Model.Team,u:Model.Unit,dt:float):
 
 func auto_workers(t:Model.Team,dt:float):
 	var state=_owner.get_ref()
-	if t.race not in [0,2,3]:return
+	if t.race not in [0,1,2,3]:return
 	if not t.worker_auto:
 		t.worker_pause="自动补充居民已关闭"
 		return
@@ -398,4 +398,4 @@ func auto_workers(t:Model.Team,dt:float):
 	t.worker_ring=0.0
 	t.worker_ring_flash=0.65
 	t.worker_timer=8.0
-	if t.id==state.viewer:state.notice(("农民" if t.race==0 else "牧兽工")+"自动加入队列",t.id)
+	if t.id==state.viewer:state.notice(state.spawn.unit_label(t,"worker")+"自动加入队列",t.id)

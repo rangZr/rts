@@ -15,7 +15,7 @@ func _initialize():
 		var t=g.teams[0]
 		check(t.race==race,"race selected "+str(race))
 		check(t.lord.race==race,"lord race "+str(race))
-		check(t.people.filter(func(u):return u.kind=="worker").size()==(6 if race in [0,2,3] else 0),"worker policy "+str(race))
+		check(t.people.filter(func(u):return u.kind=="worker").size()==6,"opening worker policy "+str(race))
 		var roster_size=8
 		var race_def=Content.RACES[race]
 		check(race_def.roster.size()==roster_size,"defined roster size "+str(race))
@@ -23,9 +23,8 @@ func _initialize():
 		check(t.people.any(func(u):return u.kind=="sword" and u.attack_tags.size()>0),"unit tags "+str(race))
 		check(g.economy.can(t,"market")!="需要领主大厅 2 级" or t.level==1,"tier gate "+str(race))
 		for n in 240:g.step()
-		if race in [0,2]:check(t.villagers==7,"automatic worker queue "+str(race))
-		elif race==3:check(t.villagers==6,"undead keeps human farmer placeholders "+str(race))
-		else:check(t.villagers==0,"non-human no farmer queue "+str(race))
+		if race in [0,1,2]:check(t.villagers==7,"automatic worker queue "+str(race))
+		else:check(t.villagers==6,"undead worker queue waits for food "+str(race))
 		if race==1:check(t.res[1]>55,"non-worker economy "+str(race))
 		if race==3:check(t.res[3]==0 and t.villagers==6,"soul economy "+str(race))
 	var g=Game.new(0,9200,0,0)

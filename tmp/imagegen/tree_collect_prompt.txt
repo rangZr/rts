@@ -1,0 +1,11 @@
+Use case: stylized-concept
+Asset type: horizontal pixel-art animation strip for a 2D RTS
+Primary request: Animate the exact tree-spirit worker from the supplied reference image performing a repeated harvesting action with a small pickaxe.
+Input images: Image 1 is the exact character reference. Preserve the same character design, proportions, colors, satchel, leaf-and-twig head, and compact worker scale in every frame.
+Scene/backdrop: transparent background.
+Subject: one small tree-spirit laborer using a short pickaxe to gather resources.
+Style/medium: polished 2D pixel art, crisp hard pixel edges, limited palette, project-native chunky pixel clusters, no smooth vector lines, no 3D rendering.
+Composition/framing: a single horizontal sprite strip with exactly 6 equally sized frames from left to right, no grid lines, no labels, no captions. Show a clear six-step harvesting cycle, with the pickaxe lifting, swinging down, striking, and returning. Keep the body centered, feet visible, and the same ground baseline in every frame.
+Lighting/mood: consistent lighting in all frames.
+Constraints: transparent background, exactly one character per frame, no scenery, no UI, no text, no watermark. Keep all six frames aligned for later cropping into 192x192 cells.
+Avoid: giant treant, war tree, extra characters, spell effects, different character designs, concept-art painting, realistic 3D, background.

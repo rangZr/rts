@@ -1,0 +1,10 @@
+Use case: stylized-concept
+Asset type: horizontal pixel-art animation strip for a 2D RTS
+Primary request: Create a brand-new 8-frame defeat and collapse animation for the same small tree-spirit worker design used by this project.
+Subject: one compact tree-spirit laborer with a warm brown bark body, a rounded branch-like head, two dark oval eyes, bright green leaf hair and side leaves, moss-green tunic, brown satchel, short sturdy legs, and small wooden feet. The character is a friendly gatherer called 树灵.
+Scene/backdrop: isolated transparent background.
+Style/medium: polished 2D pixel art, crisp hard pixel edges, limited green-and-brown palette, chunky pixel clusters matching a fantasy RTS sprite sheet, no smooth vector lines, no 3D rendering.
+Composition/framing: a single horizontal strip with exactly 8 equally sized frames from left to right, no grid lines, no labels, no captions. Each frame is a full-body front three-quarter view with feet visible and the same baseline. Show a clear non-graphic defeat animation: stagger, knees buckle, fall sideways, lie still, then fade into a few small leaves. Keep one character centered in each frame and keep all eight frames aligned for later cropping into 192x192 cells.
+Lighting/mood: consistent readable game lighting in every frame.
+Constraints: transparent background, exactly one character per frame, no scenery, no UI, no text, no watermark.
+Avoid: gore, blood, dismemberment, giant treant, war tree, extra characters, concept-art painting, realistic 3D, background.

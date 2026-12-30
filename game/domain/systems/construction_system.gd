@@ -156,7 +156,7 @@ func build_landmark(t:Model.Team,id:String,c:Vector2i)->String:
 	state.movement.rebuild_paths(t)
 	if t.race==1:
 		# Elven landmarks grow through the same autonomous nature channel as
-		# their living buildings because this race has no worker units.
+		# their living buildings, while Tree Spirits handle regular work.
 		var job:=Model.Construction.new()
 		job.b=b
 		job.remain=5.5
@@ -165,8 +165,8 @@ func build_landmark(t:Model.Team,id:String,c:Vector2i)->String:
 		return ""
 	if t.race==3:
 		# Landmarks follow the undead self-construction rule as well. The
-		# foundation is raised by the underground queue and never reserves a
-		# human worker.
+		# foundation is raised by the underground queue and does not reserve a
+		# Soul Slave.
 		var job:=Model.Construction.new()
 		job.b=b
 		job.remain=9.0

@@ -1,0 +1,11 @@
+Use case: stylized-concept
+Asset type: horizontal pixel-art animation strip for a 2D RTS
+Primary request: Animate the exact orc worker from the supplied reference image gathering resources with a short iron pickaxe.
+Input image: The supplied image is the exact 蛮匠 character reference. Preserve the same red-brown skin, large jaw, small tusks, rough dark hair, leather work apron, tool belt, backpack, compact proportions, and chunky pixel-art style in every frame.
+Scene/backdrop: transparent background.
+Subject: one small broad orc laborer, no extra characters or objects.
+Style/medium: polished 2D pixel art, crisp hard pixel edges, limited palette, visible pixel clusters, no smooth vector lines, no 3D rendering.
+Composition/framing: a single horizontal sprite strip with exactly 6 equally sized frames from left to right, no grid lines, no labels, no captions. Each frame is a full-body front three-quarter harvesting pose with feet visible and the same baseline. Show a readable six-step pickaxe cycle with the tool lifting, swinging down, striking, recoil, and returning. Keep the character centered within each frame.
+Lighting/mood: consistent readable game lighting in all frames.
+Constraints: transparent background, exactly one character per frame, no scenery, no UI, no text, no watermark. Keep all six frames aligned for later cropping into 192x192 cells.
+Avoid: armored warrior, giant boss, huge weapon, spell effects, multiple characters, concept-art painting, realistic 3D, background.

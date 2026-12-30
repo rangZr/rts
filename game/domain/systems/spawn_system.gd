@@ -65,6 +65,7 @@ func mechanic_key(k:String)->String:
 	return unit.mechanic if unit!=null else k
 
 func unit_label(t:Model.Team,k:String)->String:
+	if mechanic_key(k)=="worker":return R.race_unit_name(t.race,"worker")
 	var definition=Content.get_unit_def(str(k))
 	if definition!=null:return str(definition.name)
 	return R.race_unit_name(t.race,mechanic_key(k))

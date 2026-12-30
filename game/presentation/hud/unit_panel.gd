@@ -14,7 +14,8 @@ static func selection(hud):
 		var faction=Paint.R.LORDS[o.team] if o.team>=0 else Zh.NEUTRAL
 		var colour=Paint.R.TINT[o.team] if o.team>=0 else Paint.GOLD
 		var object_kind=str(o.kind)
-		hud.label(Paint.R.NAME.get(object_kind,object_kind if object_kind!="" else Zh.TARGET)+"   ·   "+faction,Vector2(217,628),19,colour)
+		var object_name=hud.game.unit_label(hud.home,"worker") if object_kind=="worker" else Paint.R.NAME.get(object_kind,object_kind if object_kind!="" else Zh.TARGET)
+		hud.label(object_name+"   ·   "+faction,Vector2(217,628),19,colour)
 		if (o.is_post):
 			hud.label(Paint.R.BENEFIT.get(object_kind,Zh.NO_BENEFIT),Vector2(217,656),16,Paint.PAPER)
 			var desc=Zh.SEND_SOLDIERS if o.team!=hud.home.id else Zh.CONTROLLED

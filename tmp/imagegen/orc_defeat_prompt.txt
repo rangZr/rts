@@ -1,0 +1,11 @@
+Use case: stylized-concept
+Asset type: horizontal pixel-art animation strip for a 2D RTS
+Primary request: Create an 8-frame defeat and collapse animation for the exact orc worker in the supplied reference image.
+Input image: Preserve the exact 蛮匠 design from the supplied reference, including red-brown skin, large jaw, small tusks, rough dark hair, leather work apron, tool belt, backpack, compact proportions, colors, and chunky pixel-art style.
+Scene/backdrop: transparent background.
+Subject: one small broad orc laborer, no extra characters or objects.
+Style/medium: polished 2D pixel art, crisp hard pixel edges, limited palette, visible pixel clusters, no smooth vector lines, no 3D rendering.
+Composition/framing: a single horizontal sprite strip with exactly 8 equally sized frames from left to right, no grid lines, no labels, no captions. Each frame is a full-body three-quarter view with feet visible and the same baseline. Show a clear non-graphic defeat animation: stagger, knees buckle, fall sideways, lie still, then fade into a few dust motes. Keep the character centered in every frame.
+Lighting/mood: consistent readable game lighting in all frames.
+Constraints: transparent background, exactly one character per frame, no scenery, no UI, no text, no watermark. Keep all eight frames aligned for later cropping into 192x192 cells.
+Avoid: gore, blood, dismemberment, extra characters, armored warrior, scenery, concept-art painting, realistic 3D, background.

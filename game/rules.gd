@@ -26,6 +26,7 @@ const MODES := ["领主速战","长战","终焉练习"]
 const PHASE := ["苏醒","侵袭","狂暴","终焉"]
 const LABELS := ["经济建筑","军事建筑","军队","科技","地标"]
 const WORK := ["wood","mine","farm","market"]
+const WORKER_NAMES := ["农民","树灵","蛮匠","魂奴"]
 const ACTION_COST := {"trade":[0,12,0,0],"repair":[2,3,0,0],"soulmist":[0,0,0,0],"crown":[18,20,10,0]}
 const PERSON := {"sword":"warrior","bow":"archer","spear":"lancer","monk":"monk","mage":"monk","raider":"warrior"}
 const COAST := [6,8,9,10,10,10,10,10,9,9,8,6]
@@ -81,5 +82,6 @@ static func cost_text(cost:Array) -> String:
 	return "   ".join(r)
 
 static func race_unit_name(race:int,k:String)->String:
+	if k=="worker" and race>=0 and race<WORKER_NAMES.size():return WORKER_NAMES[race]
 	var unit=Catalog.unit_for(race,k)
 	return unit.name if unit!=null else NAME.get(k,k)

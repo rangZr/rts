@@ -1,0 +1,23 @@
+{
+  "style": "project-native nearest-neighbour pixel art, transparent background",
+  "actions": {
+    "run_meat": 6,
+    "run": 6,
+    "interact_knife": 6,
+    "run_hammer": 6,
+    "run_gold": 6,
+    "run_wood": 6,
+    "interact_hammer": 6,
+    "interact_axe": 6,
+    "death": 8,
+    "run_pickaxe": 6,
+    "run_axe": 6,
+    "idle": 6,
+    "run_knife": 6,
+    "interact_pickaxe": 6
+  },
+  "source": "generated with codex-image2 using gpt-image-2.5, normalized to project 192x192 sprite sheets",
+  "race": "undead",
+  "fps": 10,
+  "frame_size": "192x192"
+}

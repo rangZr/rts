@@ -163,10 +163,9 @@ func settle(i:int):
 	var l=state.spawn.unit(t,"lord",state.spot(i,R.adapt(i,Vector2i(0,0))))
 	l.face=1 if R.SIDES[i]>0 else -1
 	t.lord=l
-	# Undead still use the human farmer placeholder for resource work. Their
-	# construction jobs are handled by underground channels and never consume a
-	# worker.
-	var worker_count=6 if t.race in [0,2,3] else 0
+	# Every race starts with six workers. Their race-specific names and visuals
+	# are resolved through the worker mapping used by the HUD and renderer.
+	var worker_count=6
 	for j in worker_count:
 		var c=R.adapt(i,[Vector2i(-5,-1),Vector2i(-5,0),Vector2i(-2,1),Vector2i(2,-1),Vector2i(-4,-1),Vector2i(-3,0)][j])
 		var u=state.spawn.unit(t,"worker",state.spot(i,c))

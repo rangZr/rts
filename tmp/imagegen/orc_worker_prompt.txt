@@ -1,0 +1,11 @@
+Use case: stylized-concept
+Asset type: 2D RTS worker sprite reference
+Primary request: Create a brand-new small orc worker character sprite for a pixel-art real-time strategy game.
+Input images: the supplied image is a reference for the existing project worker scale, framing, chunky pixel clusters, and transparent isolated presentation. Keep the compact worker footprint and feet near the bottom edge, but create a completely new character.
+Scene/backdrop: isolated transparent background, one character only.
+Subject: a short, broad, strong orc artisan worker called 蛮匠. Red-brown skin, large jaw, small tusks, rough dark hair, leather work apron, belt with tiny tools, compact backpack, simple iron hammer held down at the side. It must read as a practical builder and gatherer, not a combat unit.
+Style/medium: polished 2D pixel art for a fantasy RTS, crisp hard pixel edges, limited palette, visible pixel clusters, no smooth vector lines, no 3D rendering.
+Composition/framing: full body, front three-quarter view, centered, feet visible, compact silhouette, no cropping.
+Lighting/mood: readable game lighting, sturdy and friendly.
+Constraints: transparent background, one character, clean silhouette, no scenery, no UI, no text, no watermark. This is a sprite source image for later animation.
+Avoid: armored warrior, giant boss, huge weapon, spell effects, multiple characters, concept-art painting, realistic 3D, background, text.
